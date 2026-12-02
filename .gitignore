@@ -20,3 +20,11 @@ Thumbs.db
 # Env
 .env
 .env.local
+.alma-snapshots
+
+# Local upstream research and crash dumps
+.upstream-open-ai-canvas/
+.upstream-reference/
+*.stackdump
+# Generated Electron output (legacy tracked files are left untouched)
+dist-electron/

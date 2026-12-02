@@ -6,12 +6,12 @@
     @mousedown="onPanelClick"
   >
     <!-- 面板头部 -->
-    <div class="panel-header" @mousedown.stop="onDragStart">
+    <div class="panel-header">
       <div class="panel-title-wrapper">
         <div class="panel-type-indicator" :style="{ background: panelColor }" />
         <span class="panel-title">{{ title }}</span>
       </div>
-      <div class="panel-actions">
+      <div class="panel-actions nodrag nopan">
         <button class="panel-btn" @click.stop="onMinimize" :title="minimized ? '展开' : '最小化'">
           <PhMinus v-if="!minimized" :size="14" weight="bold" />
           <PhSquare v-else :size="14" weight="bold" />
@@ -23,7 +23,7 @@
     </div>
 
     <!-- 面板内容 -->
-    <div v-show="!minimized" class="panel-content">
+    <div v-show="!minimized" class="panel-content nodrag nopan nowheel">
       <slot>
         <div class="panel-placeholder">
           <PhTerminal :size="32" weight="duotone" class="placeholder-icon" />
@@ -42,7 +42,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onBeforeUnmount } from 'vue';
+import { useVueFlow } from '@vue-flow/core';
 import { 
   PhMinus, 
   PhSquare, 
@@ -63,12 +64,13 @@ const props = defineProps<{
 }>();
 
 const panelStore = usePanelStore();
+const { viewport, nodesDraggable } = useVueFlow();
+let cleanupResize: (() => void) | undefined;
+onBeforeUnmount(() => cleanupResize?.());
 
 const panelStyle = computed(() => ({
-  left: `${props.position.x}px`,
-  top: `${props.position.y}px`,
-  width: `${props.size.w}px`,
-  height: props.minimized ? 'auto' : `${props.size.h}px`,
+  width: '100%',
+  height: '100%',
   zIndex: props.zIndex
 }));
 
@@ -89,45 +91,20 @@ function onPanelClick() {
   panelStore.setActivePanel(props.id);
 }
 
-function onDragStart(e: MouseEvent) {
-  const startX = e.clientX;
-  const startY = e.clientY;
-  const startPos = { ...props.position };
-
-  function onMouseMove(e: MouseEvent) {
-    const deltaX = e.clientX - startX;
-    const deltaY = e.clientY - startY;
-    
-    panelStore.updatePanel(props.id, {
-      position: {
-        x: startPos.x + deltaX,
-        y: startPos.y + deltaY
-      }
-    });
-  }
-
-  function onMouseUp() {
-    document.removeEventListener('mousemove', onMouseMove);
-    document.removeEventListener('mouseup', onMouseUp);
-  }
-
-  document.addEventListener('mousemove', onMouseMove);
-  document.addEventListener('mouseup', onMouseUp);
-}
-
 function onResizeStart(e: MouseEvent) {
+  if (e.button !== 0 || !nodesDraggable.value) return;
+  e.preventDefault();
+  cleanupResize?.();
   const startX = e.clientX;
   const startY = e.clientY;
+  const zoom = viewport.value.zoom;
   const startSize = { ...props.size };
 
-  function onMouseMove(e: MouseEvent) {
-    const deltaX = e.clientX - startX;
-    const deltaY = e.clientY - startY;
-    
+  function onMouseMove(event: MouseEvent) {
     panelStore.updatePanel(props.id, {
       size: {
-        w: Math.max(200, startSize.w + deltaX),
-        h: Math.max(150, startSize.h + deltaY)
+        w: Math.max(200, startSize.w + (event.clientX - startX) / zoom),
+        h: Math.max(150, startSize.h + (event.clientY - startY) / zoom)
       }
     });
   }
@@ -135,10 +112,14 @@ function onResizeStart(e: MouseEvent) {
   function onMouseUp() {
     document.removeEventListener('mousemove', onMouseMove);
     document.removeEventListener('mouseup', onMouseUp);
+    window.removeEventListener('blur', onMouseUp);
+    cleanupResize = undefined;
   }
 
+  cleanupResize = onMouseUp;
   document.addEventListener('mousemove', onMouseMove);
   document.addEventListener('mouseup', onMouseUp);
+  window.addEventListener('blur', onMouseUp);
 }
 
 function onMinimize() {
