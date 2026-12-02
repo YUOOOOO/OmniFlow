@@ -1,5 +1,5 @@
 <template>
-  <div ref="container" class="infinite-canvas" :class="{ 'is-panning': isPanning }" @pointerdown.capture="beginBoxSelection">
+  <div ref="container" class="infinite-canvas" :class="{ 'is-panning': isPanning }" @pointerdown.capture="beginBoxSelection" @contextmenu.prevent="canvasContextMenu">
     <VueFlow
       v-model:nodes="nodes"
       :min-zoom="0.2" :max-zoom="8"
@@ -59,6 +59,8 @@ import { useSurfaceStore,type PanelSurfaceId } from '@/stores/surfaces';
 import CanvasMoreMenu from '@/components/Settings/CanvasMoreMenu.vue';
 import { useSettingsStore } from '@/stores/settings';
 import { useWorkspaceStore } from '@/stores/workspace';
+import { useCanvasGestures } from '@/composables/useCanvasGestures';
+import { useInteractionStore } from '@/stores/interaction';
 import '@vue-flow/core/dist/style.css';
 import '@vue-flow/core/dist/theme-default.css';
 
@@ -76,6 +78,12 @@ const showGrid = computed({get: () => settings.grid, set: value => settings.setG
 const isPanning = computed(() => mode.value === 'pan' || spacePressed.value);
 watch(isPanning,value=>{surfaces.panning=value;document.documentElement.classList.toggle('canvas-space-pan',value)},{immediate:true,flush:'sync'});
 const { viewport, getNodes, fitView, zoomIn, zoomOut, zoomTo, screenToFlowCoordinate, setViewport } = useVueFlow();
+const interaction=useInteractionStore();
+useCanvasGestures(container,viewport,setViewport);
+function canvasContextMenu(event:MouseEvent){if((event.target as Element).closest('.unified-surface,.panel,.canvas-dock'))return;interaction.openMenu({kind:'canvas',x:event.clientX,y:event.clientY})}
+function canvasCommand(event:Event){const detail=(event as CustomEvent).detail;if(detail?.action==='fit')void fitView({padding:.2,duration:200});else if(detail?.action==='zoom-reset')void zoomTo(1);else if(detail?.action==='add'){const position=screenToFlowCoordinate({x:detail.x,y:detail.y});panelStore.addPanel({type:'terminal',title:'Terminal',position,size:{w:600,h:400},minimized:false})}}
+onMounted(()=>window.addEventListener('canvas:command',canvasCommand));
+onBeforeUnmount(()=>window.removeEventListener('canvas:command',canvasCommand));
 let restoringViewport = false;
 const canvasReady = ref(false);
 async function restoreViewport() {

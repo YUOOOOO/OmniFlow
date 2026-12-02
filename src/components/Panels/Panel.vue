@@ -4,6 +4,7 @@
     :style="panelStyle"
     :class="{ focused: isFocused }"
     @mousedown="onPanelClick"
+    @contextmenu.prevent.stop="interaction.openMenu({kind:'panel',id:props.id,x:$event.clientX,y:$event.clientY})"
   >
     <!-- 面板头部 -->
     <div class="panel-header">
@@ -51,6 +52,7 @@ import {
   PhTerminal
 } from '@phosphor-icons/vue';
 import { usePanelStore } from '@/stores/panels';
+import { useInteractionStore } from '@/stores/interaction';
 import type { PanelType } from '@/types/panel';
 
 const props = defineProps<{
@@ -64,6 +66,7 @@ const props = defineProps<{
 }>();
 
 const panelStore = usePanelStore();
+const interaction = useInteractionStore();
 const { viewport, nodesDraggable } = useVueFlow();
 let cleanupResize: (() => void) | undefined;
 onBeforeUnmount(() => cleanupResize?.());
@@ -129,7 +132,7 @@ function onMinimize() {
 }
 
 function onClose() {
-  panelStore.removePanel(props.id);
+  interaction.requestClose('关闭卡片？', () => panelStore.removePanel(props.id));
 }
 </script>
 

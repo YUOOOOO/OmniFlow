@@ -1,9 +1,9 @@
 <template>
-  <SurfaceHost surface-id="settings" title="设置" content-class="settings-dialog" @hide="settings.close()" @keydown.esc="settings.close()">
+  <SurfaceHost surface-id="settings" title="设置" content-class="settings-dialog" @hide="settings.close()" @keydown.esc="requestClose">
       <div class="settings-layout">
         <nav aria-label="设置分类">
           <button v-for="item in sections" :key="item.id" type="button"
-            :aria-current="settings.section === item.id ? 'page' : undefined" @click="settings.open(item.id)">
+            :aria-current="settings.section === item.id ? 'page' : undefined" @click="settings.section = item.id">
             <component :is="item.icon" :size="17" />{{ item.label }}
           </button>
         </nav>
@@ -70,6 +70,8 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
 import SurfaceHost from '@/components/Panels/SurfaceHost.vue'
+import { useSurfaceStore } from '@/stores/surfaces'
+import { useInteractionStore } from '@/stores/interaction'
 import { IconCpu, IconFolder, IconKeyboard, IconPalette, IconPlug, IconX } from '@tabler/icons-vue'
 import { useAgentStore } from '@/stores/agent'
 import { useMCPStore } from '@/stores/mcp'
@@ -77,6 +79,8 @@ import { useSettingsStore } from '@/stores/settings'
 import { useWorkspaceStore } from '@/stores/workspace'
 
 const settings = useSettingsStore(), workspace = useWorkspaceStore(), agent = useAgentStore(), mcp = useMCPStore()
+const surfaces=useSurfaceStore(),interaction=useInteractionStore()
+function requestClose(){if(surfaces.current.settings.mode==='canvas')interaction.requestClose('关闭设置卡片？',()=>settings.close(),'关闭后保留已保存配置，未保存的表单不会自动应用。');else settings.close()}
 const desktop = !!window.electronAPI?.isElectron
 const sections = [
   { id: 'project', label: '当前项目', icon: IconFolder }, { id: 'models', label: '模型服务', icon: IconCpu },

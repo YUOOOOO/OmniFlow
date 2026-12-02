@@ -18,6 +18,14 @@ Unsubmitted forms, image drafts and credentials are not serialized into layouts.
 
 The two built-in hosts register safe layout-only reads and real local view actions: show/hide/float/embed/dock/reset. These actions do not read API keys or arbitrary application stores. They are not automatically exposed to the model. No tool runner, third-party code loader, plugin marketplace, external side effects or undo engine is claimed by this module. Extension lifecycle hooks are contracts for future adapters; third-party renderers are not installed or executed in this release.
 
+## Pointer gestures, menus and closing
+
+- Canvas gestures are intercepted in capture phase before card content can stop propagation. Ctrl+wheel zooms around the cursor; Space+left-drag and Ctrl+left-drag pan even over card content. Normal input spaces and ordinary scrolling remain content interactions.
+- Both blank canvas and cards expose context menus with real local actions, viewport-clamped placement, Escape and outside dismissal.
+- Closing a canvas card asks for confirmation. Cancelling keeps the card; confirming hides built-in surfaces without stopping Agent work. Ordinary panel closing removes that panel after confirmation.
+- Explicit Settings entry opens a floating window. Navigating Settings sections does not change its display mode. Saved canvas layout restoration remains independent of this explicit-open rule.
+- Selected cards use an external outline with a fixed one-pixel border. Selection never changes their measured geometry or introduces a pointer-blocking overlay.
+
 ## Verification
 
 - `node node_modules/vue-tsc/bin/vue-tsc.js --noEmit`

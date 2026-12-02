@@ -23,7 +23,7 @@ export const useSettingsStore=defineStore('settings',()=>{
   const resolvedTheme=computed(()=>theme.value==='system'?(media.matches?'light':'dark'):theme.value)
   function applyTheme(){document.documentElement.dataset.theme=theme.value==='system'?(media.matches?'light':'dark'):theme.value}
   function preferences(){try{localStorage.setItem(SETTINGS_KEY,JSON.stringify({autosave:autosave.value,theme:theme.value,grid:grid.value}));status.value='已保存'}catch{status.value='保存失败：本机存储空间不足'}}
-  function open(target?:SettingsSection){if(target)section.value=target;visible.value=true;status.value=''}
+  function open(target?:SettingsSection){if(target)section.value=target;surfaces.action('settings','float');visible.value=true;status.value=''}
   function close(){visible.value=false}
   function setTheme(value:ThemePreference){theme.value=value;applyTheme();preferences()}
   function setGrid(value:boolean){grid.value=value;preferences()}
