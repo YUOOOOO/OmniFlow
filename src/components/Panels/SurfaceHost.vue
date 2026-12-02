@@ -1,6 +1,6 @@
 <template>
   <Teleport :to="target || 'body'">
-    <section v-bind="$attrs" ref="element" v-show="state.visible && (state.mode !== 'canvas' || !!target)" :class="['unified-surface', contentClass, { 'surface-canvas': state.mode === 'canvas', 'surface-selected': state.mode === 'canvas' && surfaces.selectedIds.includes(surfaceId), 'is-docked': state.mode === 'docked' }]" :style="style" :aria-label="title" :data-surface-id="surfaceId" :data-surface-mode="state.mode" tabindex="-1" @wheel.stop @pointerdown="focus" @scroll.capture="recordScroll" @contextmenu.prevent.stop="ui.openMenu({kind:'surface',id:surfaceId,x:$event.clientX,y:$event.clientY})">
+    <section v-bind="$attrs" ref="element" v-show="state.visible && (state.mode !== 'canvas' || !!target)" :class="['unified-surface', contentClass, { 'surface-canvas': state.mode === 'canvas', 'surface-selected': state.mode === 'canvas' && surfaces.selectedIds.includes(surfaceId), 'is-docked': state.mode === 'docked' }]" :style="style" :aria-label="title" :data-surface-id="surfaceId" :data-surface-mode="state.mode" tabindex="-1" @wheel.stop @pointerdown.capture="startSelectedBodyDrag" @pointerdown="focus" @click.capture="suppressClick" @scroll.capture="recordScroll" @contextmenu.prevent.stop="ui.openMenu({kind:'surface',id:surfaceId,x:$event.clientX,y:$event.clientY})">
       <div v-for="edge in edges" :key="edge" class="surface-edge" :class="`surface-edge-${edge}`" role="separator" tabindex="0" :aria-label="`调整边框 ${edge}`" :aria-orientation="edge === 'n' || edge === 's' ? 'horizontal' : 'vertical'" @pointerdown.stop="start($event,edge)" @keydown="resizeKey($event,edge)" />
       <div class="surface-titlebar" @pointerdown="start($event,'move')" @click.capture="suppressClick">
         <div class="surface-heading"><slot name="header"><strong>{{ title }}</strong></slot></div>
@@ -64,9 +64,15 @@ function hide(){const key=surfaces.key(props.surfaceId);const close=()=>{if(surf
 async function changeMode(action:'float'|'embed'){saveScroll();finish();surfaces.action(props.surfaceId,action);await nextTick();restoreScroll();element.value?.focus({preventScroll:true});surfaces.flush()}
 type SurfaceMoveTarget={id:PanelSurfaceId;rect:SurfaceGeometry}
 let gesture:{edge:string;px:number;py:number;rect:SurfaceGeometry;scale:number;id:number;moved:boolean;group?:SurfaceMoveTarget[]}|undefined,ignoreClick=0
-function start(event:PointerEvent,edge:string){if(event.button!==0||gesture||surfaces.panning)return
+function startSelectedBodyDrag(event:PointerEvent){
+  if(state.value.mode!=='canvas'||!surfaces.selectedIds.includes(props.surfaceId)||surfaces.panning||event.ctrlKey||event.metaKey)return
+  // Resize handles keep their own gesture; a selected card's content can move the group.
+  if((event.target as Element).closest('.surface-edge,.surface-titlebar'))return
+  start(event,'move',true)
+}
+function start(event:PointerEvent,edge:string,fromSelectedBody=false){if(event.button!==0||gesture||surfaces.panning)return
   const control=(event.target as Element).closest('button,input,select,textarea,a,[contenteditable=true]')
-  if(edge==='move'&&control&&!control.classList.contains('agent-panel-title-button'))return
+  if(edge==='move'&&!fromSelectedBody&&control&&!control.classList.contains('agent-panel-title-button'))return
   event.stopPropagation()
   const mode=state.value.mode,r=mode==='canvas'?state.value.canvas:mode==='docked'?{...state.value.floating,x:screen.value.width-state.value.dockedWidth,y:topInset.value,width:state.value.dockedWidth}:state.value.floating
   const preserveSelection=edge==='move'&&mode==='canvas'&&surfaces.selectedIds.includes(props.surfaceId)

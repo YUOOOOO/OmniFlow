@@ -162,7 +162,8 @@ function onKeyDown(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229 || event.ctrlKey || event.metaKey || event.altKey || isEditing(event)) return;
   if (event.code === 'Space') {
     // Preserve native keyboard activation for focused buttons and links.
-    if (event.target instanceof Element && event.target.closest('button, a, [role="button"]') && !event.target.closest('.unified-surface')) return;
+    if (event.target instanceof Element && event.target.closest('button, a, [role="button"]') && !event.target.closest('.unified-surface,.canvas-dock')) return;
+    if(document.activeElement instanceof HTMLElement && document.activeElement.closest('.canvas-dock'))document.activeElement.blur();
     event.preventDefault();
     spacePressed.value = true;
     document.documentElement.classList.add('canvas-space-pan');
