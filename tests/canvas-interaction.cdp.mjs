@@ -24,6 +24,10 @@ try{
   let ready=false
   for(let n=0;n<100;n++){if(await evaluate(`!!document.querySelector('[data-surface-id=settings]')`)){ready=true;break}await delay(100)}
   check('application mounted',ready)
+  await click('.canvas-dock button[aria-label="选择 (V)"]')
+  await send('Input.dispatchKeyEvent',{type:'rawKeyDown',key:' ',code:'Space',windowsVirtualKeyCode:32})
+  check('Space works immediately after toolbar focus',await evaluate(`document.documentElement.classList.contains('canvas-space-pan')&&document.activeElement?.closest('.canvas-dock')===null`))
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:' ',code:'Space',windowsVirtualKeyCode:32})
   await evaluate(`(()=>{const st=document.querySelector('#app').__vue_app__.config.globalProperties.$pinia._s,s=st.get('surfaces');window.__testStores=st;s.patch('agent',{mode:'canvas',visible:true,canvas:{x:750,y:80,width:460,height:500}});s.patch('settings',{mode:'canvas',visible:true,section:'models',canvas:{x:50,y:80,width:600,height:500}})})()`)
   await delay(200)
   const input='[data-surface-id=settings] input[required]'
@@ -91,6 +95,18 @@ try{
   check('dragging selected card content moves the whole group',Math.abs(groupAfter.agent.x-groupBefore.agent.x-60/groupBefore.zoom)<1&&Math.abs(groupAfter.settings.x-groupBefore.settings.x-60/groupBefore.zoom)<1&&Math.abs(groupAfter.agent.y-groupBefore.agent.y-35/groupBefore.zoom)<1&&Math.abs(groupAfter.settings.y-groupBefore.settings.y-35/groupBefore.zoom)<1)
   check('group drag preserves selected members',['agent','settings'].every(id=>groupAfter.selected.includes(id)))
   check('move-to-canvas icon is rendered',await evaluate(`!!document.querySelector('[data-surface-id=settings] .surface-button svg')`))
+  await evaluate(`(()=>{const s=window.__testStores.get('surfaces');s.patch('settings',{mode:'canvas',visible:true});s.patch('agent',{section:'chat'});s.selectedIds=[];window.__testStores.get('agent').show()})()`)
+  await delay(120)
+  const composerSelector='[data-surface-id=agent] textarea[aria-label="发送给 Agent 的消息"]'
+  await click(composerSelector)
+  await send('Input.insertText',{text:'@设置'})
+  await delay(100)
+  check('@ search includes unified settings card',await evaluate(`Array.from(document.querySelectorAll('.of-reference-picker button')).some(e=>e.textContent.includes('设置'))`))
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Enter',code:'Enter',windowsVirtualKeyCode:13})
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Enter',code:'Enter',windowsVirtualKeyCode:13})
+  await delay(100)
+  check('@ Enter adds card reference rather than sending',await evaluate(`window.__testStores.get('agent').draft.nodeIds.includes('surface:settings')&&!!document.querySelector('.of-reference-chip')`))
+  check('reference snapshot excludes model credentials',await evaluate(`(async()=>{const {canvasReferenceSnapshot}=await import('/src/services/canvas-references.ts');const snap=canvasReferenceSnapshot('surface:settings');return snap?.section==='models'&&!JSON.stringify(snap).includes('apiKey')&&!Object.hasOwn(snap,'config')})()`))
   // Use a known empty corner of the canvas for the blank-context menu.
   await send('Input.dispatchMouseEvent',{type:'mousePressed',x:20,y:700,button:'right',clickCount:1})
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',x:20,y:700,button:'right',clickCount:1})

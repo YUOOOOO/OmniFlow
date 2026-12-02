@@ -7,7 +7,7 @@
     </div>
     <div class="of-composer" :style="dragging ? {borderColor:'#bac7ff'} : undefined">
       <div v-if="picker" class="of-reference-picker of-popover">
-        <template v-if="picker === 'nodes'"><p>引用画布面板 · 内容将在发送时附加</p><button v-for="panel in candidatePanels" :key="panel.id" @click="addNode(panel.id)"><IconLayout :size="15" /><span class="of-grow">{{ panel.title }}</span><small>{{ panel.type }}</small></button><p v-if="!candidatePanels.length">当前画布没有可引用的面板</p></template>
+        <template v-if="picker === 'nodes'"><p>引用画布面板 · 内容将在发送时附加</p><button v-for="(panel,index) in candidatePanels" :key="panel.id" :aria-selected="activeCandidate === index" :style="activeCandidate === index ? {background:'var(--agent-surface-hover)'} : undefined" @mousedown.prevent @click="addNode(panel.id)"><IconLayout :size="15" /><span class="of-grow">{{ panel.title }}</span><small>{{ panel.type }}</small></button><p v-if="!candidatePanels.length">当前画布没有可引用的面板</p></template>
         <template v-else-if="picker === 'context'"><p>上下文用量</p><p v-if="usage">输入 {{ usage.prompt_tokens ?? '未知' }} tokens · 输出 {{ usage.completion_tokens ?? '未知' }} tokens</p><p v-else>本会话尚未收到模型的用量数据。</p><p>模型上下文窗口未配置，暂不显示占用百分比。</p><button @click="picker = ''">收起</button></template>
         <template v-else><p>技能与工具</p><p>当前使用直接模型对话，尚未连接技能运行服务。</p><p>你可以引用画布面板，或附加图片和文本。</p><button @click="picker = ''">知道了</button></template>
       </div>
@@ -15,11 +15,11 @@
         <div v-for="attachment in store.draft.attachments" :key="attachment.id" class="of-attachment"><img v-if="attachment.kind === 'image'" :src="attachment.url" :alt="attachment.name" /><IconFileText v-else :size="20" /><span :title="attachment.name">{{ attachment.name }}</span><button :aria-label="`移除 ${attachment.name}`" @click="removeAttachment(attachment.id)"><IconX :size="11" /></button></div>
         <div v-for="id in store.draft.nodeIds" :key="id" class="of-reference-chip"><IconLayout :size="12" /><span>{{ panelName(id) }}</span><button aria-label="移除面板引用" @click="store.setDraft(store.draft.text,store.draft.attachments,store.draft.nodeIds.filter(n => n !== id))"><IconX :size="11" /></button></div>
       </div>
-      <textarea ref="input" :value="store.draft.text" :placeholder="dragging ? '松开以添加图片或文本' : '描述你的想法，@ 引用画布，/ 查看技能'" aria-label="发送给 Agent 的消息" rows="3" maxlength="32000" @input="change" @keydown="key" @paste="paste" />
+      <textarea ref="input" :value="store.draft.text" :placeholder="dragging ? '松开以添加图片或文本' : '描述你的想法，@ 引用画布，/ 查看技能'" aria-label="发送给 Agent 的消息" rows="3" maxlength="32000" @input="change" @click="detectMention" @keyup.left="detectMention" @keyup.right="detectMention" @keydown="key" @paste="paste" />
       <div class="of-composer-tools">
         <input ref="files" type="file" accept="image/png,image/jpeg,image/webp,image/gif,text/plain,text/markdown,application/json,.md,.txt,.json,.csv" multiple hidden @change="pickFiles" />
         <button class="of-icon" aria-label="添加附件" title="添加图片或文本 · 最多 5 个文件" :disabled="reading" @click="files?.click()"><IconPlus :size="18" /></button>
-        <button class="of-icon" aria-label="引用画布面板" title="引用画布面板" :aria-expanded="picker === 'nodes'" @click="picker = picker === 'nodes' ? '' : 'nodes'"><IconAt :size="17" /></button>
+        <button class="of-icon" aria-label="引用画布面板" title="引用画布面板" :aria-expanded="picker === 'nodes'" @click="toggleReferences"><IconAt :size="17" /></button>
         <span class="of-grow" /><span v-if="store.draft.text.length > 25000" class="of-caption">{{ store.draft.text.length.toLocaleString() }} / 32,000</span>
         <button v-if="store.loading" class="of-send of-stop" aria-label="停止本轮" title="停止本轮 · Esc Esc" @click="store.stopGeneration()"><IconPlayerStopFilled :size="12" /></button>
         <button class="of-send" :disabled="!canSubmit" :aria-label="store.loading ? '加入队列' : '发送消息'" :title="store.loading ? '排队：本轮结束后依次发送' : '发送 · Enter（Shift+Enter 换行）'" @click="submit"><component :is="store.loading ? IconListNumbers : IconArrowUp" :size="17" /></button>
@@ -33,22 +33,37 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { IconListNumbers, IconPlayerPause, IconPlayerPlay, IconPencil, IconX, IconLayout, IconFileText, IconPlus, IconAt, IconPlayerStopFilled, IconArrowUp, IconSparkles, IconChevronDown, IconShieldCheck, IconBolt, IconCircleDashed } from '@tabler/icons-vue'
 import { useAgentStore, type QueuedPrompt } from '@/stores/agent'
-import { usePanelStore } from '@/stores/panels'
+import { canvasReferences } from '@/services/canvas-references'
 import type { CloudAgentChatAttachment } from '@/types/agent'
 import { nanoid } from 'nanoid'
 defineEmits<{settings:[]}>()
-const store=useAgentStore(),panels=usePanelStore()
+const store=useAgentStore()
 const input=ref<HTMLTextAreaElement>(),files=ref<HTMLInputElement>(),picker=ref(''),dragging=ref(false),reading=ref(false),error=ref('')
-const candidatePanels=computed(()=>panels.panels.filter(p=>!store.draft.nodeIds.includes(p.id)))
+const mention=ref<{start:number;end:number;query:string}>(),activeCandidate=ref(0)
+const allReferences=computed(canvasReferences)
+const candidatePanels=computed(()=>allReferences.value.filter(p=>!store.draft.nodeIds.includes(p.id)&&p.title.toLowerCase().includes((mention.value?.query || '').toLowerCase())))
 const usage=computed(()=>[...store.messages].reverse().find(m=>m.usage)?.usage)
 const canSubmit=computed(()=>store.isConfigured && !reading.value && !!(store.draft.text.trim() || store.draft.attachments.length) && (!store.loading || store.queue.length<10))
-function panelName(id:string){return panels.getPanelById(id)?.title || '面板已移除'}
-function addNode(id:string){if(store.draft.nodeIds.length>=20){error.value='最多引用 20 个面板';return}const text=store.draft.text.replace(/@[^\s@]*$/,'');store.setDraft(text,store.draft.attachments,[...store.draft.nodeIds,id]);picker.value='';input.value?.focus()}
-function change(e:Event){const text=(e.target as HTMLTextAreaElement).value;store.setDraft(text);if(/@[^\s@]*$/.test(text))picker.value='nodes';else if(/(^|\s)[/、][^\s]*$/.test(text))picker.value='skills';else picker.value='';fit()}
+function panelName(id:string){return allReferences.value.find(p=>p.id===id)?.title || '卡片已移除'}
+function addNode(id:string){
+  if(store.draft.nodeIds.length>=20){error.value='最多引用 20 个卡片';return}
+  if(store.draft.nodeIds.includes(id))return
+  const range=mention.value,text=store.draft.text
+  const next=range?text.slice(0,range.start)+text.slice(range.end):text
+  store.setDraft(next,store.draft.attachments,[...store.draft.nodeIds,id]);picker.value='';mention.value=undefined
+  nextTick(()=>{input.value?.focus();if(range)input.value?.setSelectionRange(range.start,range.start)})
+}
+function detectMention(){const el=input.value;if(!el)return;const before=el.value.slice(0,el.selectionStart),match=/(^|\s)@([^@\s]*)$/.exec(before);if(match){mention.value={start:before.length-match[2].length-1,end:el.selectionStart,query:match[2]};activeCandidate.value=0;picker.value='nodes'}else{mention.value=undefined;if(picker.value==='nodes')picker.value=''}}
+function change(e:Event){const text=(e.target as HTMLTextAreaElement).value;store.setDraft(text);detectMention();if(!mention.value&&/(^|\s)[/、][^\s]*$/.test(text))picker.value='skills';fit()}
+function toggleReferences(){mention.value=undefined;activeCandidate.value=0;picker.value=picker.value==='nodes'?'':'nodes'}
 function fit(){nextTick(()=>{if(input.value){input.value.style.height='auto';input.value.style.height=`${Math.min(210,Math.max(88,input.value.scrollHeight))}px`}})}
 watch(()=>store.activeConversationId,()=>{error.value='';picker.value='';fit()})
 watch(()=>store.draft.text,fit)
-function key(e:KeyboardEvent){if(e.isComposing || e.keyCode===229)return;if(e.key==='Escape'){picker.value='';return}if(e.key==='Enter' && !e.shiftKey){e.preventDefault();submit()}}
+function key(e:KeyboardEvent){if(e.isComposing||e.keyCode===229)return
+  if(e.key==='Escape'){e.stopPropagation();picker.value='';mention.value=undefined;return}
+  if(picker.value==='nodes'&&candidatePanels.value.length){if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();activeCandidate.value=(activeCandidate.value+(e.key==='ArrowDown'?1:-1)+candidatePanels.value.length)%candidatePanels.value.length;return}if(e.key==='Enter'||e.key==='Tab'){e.preventDefault();addNode(candidatePanels.value[activeCandidate.value % candidatePanels.value.length].id);return}}
+  if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();if(picker.value==='nodes')return;submit()}
+}
 function submit(){if(!canSubmit.value)return;error.value='';picker.value='';const {text,attachments,nodeIds}=store.draft;try{if(store.loading)store.enqueue(text,attachments,nodeIds);else void store.sendMessage(text,attachments,nodeIds).catch(e=>{error.value=e.message;store.setDraft(text,attachments,nodeIds)});store.setDraft('',[],[]);fit()}catch(e){error.value=e instanceof Error?e.message:'无法发送'}}
 function removeAttachment(id:string){store.setDraft(store.draft.text,store.draft.attachments.filter(a=>a.id!==id))}
 function editQueued(item:QueuedPrompt){store.setDraft(item.text,item.attachments,item.nodeIds);store.removeQueued(item.id);input.value?.focus()}
