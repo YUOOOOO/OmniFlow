@@ -5,7 +5,7 @@ import { useWorkspaceStore } from './workspace'
 import type { Panel } from '@/types/panel'
 import { useSurfaceStore,type PanelSurfaceSnapshot,normalizeSurfaces } from './surfaces'
 
-export type SettingsSection = 'project' | 'models' | 'mcp' | 'appearance' | 'shortcuts'
+export type SettingsSection = 'project' | 'models' | 'mcp' | 'appearance' | 'shortcuts' | 'plugins' | `plugin:${string}`
 export type ThemePreference = 'dark' | 'light' | 'system'
 export interface ProjectSnapshot { version:1; name:string; panels:Panel[]; viewport:{x:number;y:number;zoom:number}; surfaces?:PanelSurfaceSnapshot }
 const SETTINGS_KEY='omniflow_preferences_v1'

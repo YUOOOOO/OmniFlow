@@ -1,3 +1,5 @@
+import { getPluginCard } from '@/core/plugins/registry'
+import { usePluginStore } from '@/stores/plugins'
 import { usePanelStore } from '@/stores/panels'
 import { useSurfaceStore,type PanelSurfaceId } from '@/stores/surfaces'
 import { useWorkspaceStore } from '@/stores/workspace'
@@ -21,6 +23,7 @@ export function canvasReferenceSnapshot(id:string):Record<string,unknown>|undefi
   const panel=panels.getPanelById(id)
   if(!panel)return
   const data=panel.data
+  if(data?.pluginId){const type=getPluginCard(data.pluginId,data.cardType);const enabled=usePluginStore().enabled(data.pluginId);return {id:panel.id,title:panel.title,type:data.pluginId+':'+data.cardType,revision:data.revision || 0,content:enabled&&type?type.read(data.state || {}).slice(0,24000):'插件未启用，内容不可读取'}}
   const content=typeof data==='string'?data:typeof data?.content==='string'?data.content:typeof data?.text==='string'?data.text:undefined
   return {id:panel.id,title:panel.title,type:panel.type,position:panel.position,...(content?{content:content.slice(0,24000)}:{})}
 }

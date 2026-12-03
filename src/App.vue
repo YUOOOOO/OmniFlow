@@ -7,6 +7,7 @@
     <!-- AI Agent 全局入口 -->
     <AgentLauncher />
     <SettingsDialog />
+    <WorkspacePanelSurfaces />
     <CanvasInteractionUI />
   </div>
 </template>
@@ -14,6 +15,7 @@
 <script setup lang="ts">
 import InfiniteCanvas from '@/components/Canvas/InfiniteCanvas.vue';
 import AgentLauncher from '@/components/Agent/AgentLauncher.vue';
+import WorkspacePanelSurfaces from '@/components/Panels/WorkspacePanelSurfaces.vue';
 import SettingsDialog from '@/components/Settings/SettingsDialog.vue';
 import CanvasInteractionUI from '@/components/Panels/CanvasInteractionUI.vue';
 import { onMounted, onUnmounted } from 'vue';

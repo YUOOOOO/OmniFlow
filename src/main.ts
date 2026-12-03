@@ -5,6 +5,7 @@ import 'element-plus/dist/index.css';
 import './styles/globals.css';
 import './styles/themes.css';
 import App from './App.vue';
+import './plugins';
 import { useWorkspaceStore } from './stores/workspace';
 import { useSettingsStore } from './stores/settings';
 

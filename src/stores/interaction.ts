@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref,shallowRef } from 'vue'
-export type MenuTarget = {kind:'canvas';x:number;y:number} | {kind:'surface';id:'agent'|'settings';x:number;y:number} | {kind:'panel';id:string;x:number;y:number}
+import type { PanelSurfaceId } from './surfaces'
+export type MenuTarget = {kind:'canvas';x:number;y:number} | {kind:'surface';id:PanelSurfaceId;x:number;y:number} | {kind:'panel';id:string;x:number;y:number}
 export const useInteractionStore=defineStore('interaction',()=>{
   const menu=ref<MenuTarget>(),confirmation=shallowRef<{title:string;message:string;accept:()=>void}>()
   function openMenu(target:MenuTarget){menu.value=target}

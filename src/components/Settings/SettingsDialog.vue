@@ -59,6 +59,13 @@
             </label>
             <label class="setting-row"><span>画布背景网格</span><input type="checkbox" :checked="settings.grid" @change="settings.setGrid(($event.target as HTMLInputElement).checked)" /></label>
           </template>
+          <template v-else-if="settings.section === 'plugins'">
+            <p class="note">本地开发插件随应用源码注册。禁用只隐藏入口并暂停内容访问，已保存的卡片数据保留。</p>
+            <div v-for="plugin in registeredPlugins" :key="plugin.id" class="setting-row"><span>{{ plugin.name }}<small>{{ plugin.id }} · {{ plugin.version }}</small></span><label><input type="checkbox" :checked="plugins.enabled(plugin.id)" @change="plugins.setEnabled(plugin.id,($event.target as HTMLInputElement).checked)" /> 启用</label></div>
+            <p v-if="plugins.error" role="alert">{{ plugins.error }}</p>
+          </template>
+          <component v-else-if="pluginPage" :is="pluginPage.component" :key="pluginPage.key" />
+          <p v-else-if="settings.section.startsWith('plugin:')" class="note">该插件页面未启用或已移除，卡片数据仍保留。</p>
           <dl v-else class="settings-list">
             <div v-for="shortcut in shortcuts" :key="shortcut.label" class="setting-row"><dt>{{ shortcut.label }}</dt><dd><kbd>{{ shortcut.key }}</kbd></dd></div>
           </dl>
@@ -68,7 +75,10 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref, watch } from 'vue'
+import { computed,reactive, ref, watch,type Component } from 'vue'
+import { usePluginStore } from '@/stores/plugins'
+import { listPlugins } from '@/core/plugins/registry'
+import type { SettingsSection } from '@/stores/settings'
 import SurfaceHost from '@/components/Panels/SurfaceHost.vue'
 import { useSurfaceStore } from '@/stores/surfaces'
 import { useInteractionStore } from '@/stores/interaction'
@@ -82,11 +92,16 @@ const settings = useSettingsStore(), workspace = useWorkspaceStore(), agent = us
 const surfaces=useSurfaceStore(),interaction=useInteractionStore()
 function requestClose(){if(surfaces.current.settings.mode==='canvas')interaction.requestClose('关闭设置卡片？',()=>settings.close(),'关闭后保留已保存配置，未保存的表单不会自动应用。');else settings.close()}
 const desktop = !!window.electronAPI?.isElectron
-const sections = [
+const plugins=usePluginStore()
+const registeredPlugins=listPlugins()
+const pluginPage=computed(()=>plugins.settingsPages.find(p=>p.key===settings.section))
+const coreSections = [
   { id: 'project', label: '当前项目', icon: IconFolder }, { id: 'models', label: '模型服务', icon: IconCpu },
   { id: 'mcp', label: 'MCP', icon: IconPlug }, { id: 'appearance', label: '外观', icon: IconPalette },
   { id: 'shortcuts', label: '快捷键', icon: IconKeyboard },
+  { id:'plugins',label:'插件',icon:IconPlug },
 ] as const
+const sections=computed<Array<{id:SettingsSection;label:string;icon:Component}>>(()=>[...coreSections,...plugins.settingsPages.map(p=>({id:p.key as SettingsSection,label:p.title,icon:IconPlug}))])
 const shortcuts = [
   { label: '打开设置', key: 'Ctrl / ⌘ + ,' }, { label: '关闭设置', key: 'Esc' },
   { label: '打开或收起 Agent', key: 'Ctrl / ⌘ + J' }, { label: '选择工具', key: 'V' },

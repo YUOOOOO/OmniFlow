@@ -29,7 +29,8 @@ const ui=useInteractionStore()
 const state=computed(()=>surfaces.current[props.surfaceId])
 const typeId=`builtin.${props.surfaceId}`
 const viewActions=['show','hide','float','embed','dock','reset'] as const
-if(!panelRegistry.get(typeId))panelRegistry.register({
+const isWorkspaceCard=props.surfaceId.startsWith('panel:')
+if(!isWorkspaceCard&&!panelRegistry.get(typeId))panelRegistry.register({
   id:typeId,title:props.title,version:1,component:getCurrentInstance()!.type,modes:['floating','canvas','docked'],minSize:{width:340,height:320},
   serializeView:input=>normalizeSurfaces({[props.surfaceId]:input})[props.surfaceId] as unknown as Record<string,unknown>,
   restoreView:input=>normalizeSurfaces({[props.surfaceId]:input})[props.surfaceId] as unknown as Record<string,unknown>,
@@ -37,6 +38,7 @@ if(!panelRegistry.get(typeId))panelRegistry.register({
 })
 let detachRuntime:(()=>void)|undefined
 function attachRuntime(){
+  if(isWorkspaceCard)return
   detachRuntime?.()
   const target={workspaceId:workspace.activeWorkspaceId,canvasId:workspace.activeWorkspace?.canvasId || workspace.activeWorkspaceId,instanceId:props.surfaceId}
   detachRuntime=panelRegistry.attach(typeId,{
@@ -60,7 +62,7 @@ const edges=computed(()=>state.value.mode==='docked'?['w']:['n','e','s','w','nw'
 const bound=(n:number,min:number,max:number)=>Math.min(Math.max(n,min),Math.max(min,max))
 function constrain(){const r=state.value.floating;state.value.dockedWidth=bound(state.value.dockedWidth,Math.min(340,screen.value.width),screen.value.width);r.width=bound(r.width,Math.min(340,screen.value.width-16),screen.value.width-16);r.height=bound(r.height,Math.min(320,screen.value.height-topInset.value-16),screen.value.height-topInset.value-16);r.x=bound(r.x,8,screen.value.width-r.width-8);r.y=bound(r.y,topInset.value+8,screen.value.height-r.height-8)}
 function focus(event?:PointerEvent,preserveSelection=false){z.value=++nextZ;if(state.value.mode==='canvas'&&!surfaces.panning&&(!preserveSelection||!surfaces.selectedIds.includes(props.surfaceId))){surfaces.select(props.surfaceId,!!(event?.shiftKey||event?.ctrlKey||event?.metaKey))}}
-function hide(){const key=surfaces.key(props.surfaceId);const close=()=>{if(surfaces.key(props.surfaceId)!==key)return;saveScroll();surfaces.action(props.surfaceId,'hide');emit('hide');surfaces.flush()};if(state.value.mode==='canvas')ui.requestClose(`关闭${props.title}卡片？`,close,'关闭只隐藏面板，已保存内容保留，运行中的 Agent 任务不会停止。');else close()}
+function hide(){const key=surfaces.key(props.surfaceId);const close=()=>{if(surfaces.key(props.surfaceId)!==key)return;saveScroll();surfaces.action(props.surfaceId,'hide');emit('hide');surfaces.flush()};if(isWorkspaceCard||state.value.mode==='canvas')ui.requestClose(`关闭${props.title}卡片？`,close,isWorkspaceCard?'关闭会从当前项目移除这张卡片。':'关闭只隐藏面板，已保存内容保留，运行中的 Agent 任务不会停止。');else close()}
 async function changeMode(action:'float'|'embed'){saveScroll();finish();surfaces.action(props.surfaceId,action);await nextTick();restoreScroll();element.value?.focus({preventScroll:true});surfaces.flush()}
 type SurfaceMoveTarget={id:PanelSurfaceId;rect:SurfaceGeometry}
 let gesture:{edge:string;px:number;py:number;rect:SurfaceGeometry;scale:number;id:number;moved:boolean;group?:SurfaceMoveTarget[]}|undefined,ignoreClick=0
@@ -96,7 +98,7 @@ function apply(edge:string,base:SurfaceGeometry,dx:number,dy:number){
   if(embedded){r.width=Math.min(4000,r.width);r.height=Math.min(4000,r.height);state.value.canvas=r}else{state.value.floating=r;constrain()}
   state.value.revision++
 }
-function move(event:PointerEvent){const g=gesture;if(!g||event.pointerId!==g.id)return;const dx=(event.clientX-g.px)/g.scale,dy=(event.clientY-g.py)/g.scale;if(!g.moved&&Math.hypot(dx,dy)<3)return;g.moved=true;if(!element.value?.hasPointerCapture(event.pointerId))element.value?.setPointerCapture(event.pointerId);if(g.group?.length){for(const target of g.group){const surface=surfaces.current[target.id];if(surface.mode!=='canvas'||!surface.visible)continue;surface.canvas={...target.rect,x:target.rect.x+dx,y:target.rect.y+dy};surface.revision++}}else apply(g.edge,g.rect,dx,dy)}
+function move(event:PointerEvent){const g=gesture;if(!g||event.pointerId!==g.id)return;const dx=(event.clientX-g.px)/g.scale,dy=(event.clientY-g.py)/g.scale;if(!g.moved&&Math.hypot(dx,dy)<3)return;g.moved=true;if(!element.value?.hasPointerCapture(event.pointerId))element.value?.setPointerCapture(event.pointerId);if(g.group?.length){for(const target of g.group){const surface=surfaces.current[target.id];if(surface?.mode!=='canvas'||!surface.visible)continue;surface.canvas={...target.rect,x:target.rect.x+dx,y:target.rect.y+dy};surface.revision++}}else apply(g.edge,g.rect,dx,dy)}
 function finish(){const g=gesture;gesture=undefined;if(g?.moved&&g.edge==='move')ignoreClick=Date.now()+300;if(g&&element.value?.hasPointerCapture(g.id))element.value.releasePointerCapture(g.id);window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',finish);window.removeEventListener('pointercancel',finish);window.removeEventListener('blur',finish);if(g)surfaces.flush()}
 function suppressClick(event:MouseEvent){if(Date.now()<ignoreClick){event.preventDefault();event.stopPropagation()}}
 function resizeKey(event:KeyboardEvent,edge:string){if(!event.key.startsWith('Arrow'))return;event.preventDefault();const rect=state.value.mode==='canvas'?state.value.canvas:state.value.mode==='docked'?{...state.value.floating,width:state.value.dockedWidth}:state.value.floating,step=event.shiftKey?40:10;apply(edge,rect,event.key==='ArrowRight'?step:event.key==='ArrowLeft'?-step:0,event.key==='ArrowDown'?step:event.key==='ArrowUp'?-step:0);surfaces.flush()}

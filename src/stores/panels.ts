@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia';
+import { nanoid } from 'nanoid';
 import type { Panel, PanelState } from '@/types/panel';
 
 export const usePanelStore = defineStore('panel', {
@@ -23,7 +24,7 @@ export const usePanelStore = defineStore('panel', {
     addPanel(panel: Omit<Panel, 'id' | 'zIndex'>) {
       const newPanel: Panel = {
         ...panel,
-        id: `panel-${Date.now()}`,
+        id: `panel-${nanoid()}`,
         zIndex: this.nextZIndex++
       };
       this.panels.push(newPanel);

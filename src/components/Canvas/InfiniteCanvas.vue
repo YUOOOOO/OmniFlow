@@ -55,12 +55,13 @@ import { PhSquaresFour, PhCursor, PhHand, PhPlus, PhMinus, PhDotsNine, PhCorners
 import { usePanelStore } from '@/stores/panels';
 import PanelNode from './PanelNode.vue';
 import SurfaceNode from './SurfaceNode.vue';
-import { useSurfaceStore,type PanelSurfaceId } from '@/stores/surfaces';
+import { useSurfaceStore,usesPanelSurface,panelSurfaceId,type PanelSurfaceId } from '@/stores/surfaces';
 import CanvasMoreMenu from '@/components/Settings/CanvasMoreMenu.vue';
 import { useSettingsStore } from '@/stores/settings';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useCanvasGestures } from '@/composables/useCanvasGestures';
 import { useInteractionStore } from '@/stores/interaction';
+import { usePluginStore } from '@/stores/plugins';
 import '@vue-flow/core/dist/style.css';
 import '@vue-flow/core/dist/theme-default.css';
 
@@ -81,7 +82,7 @@ const { viewport, getNodes, fitView, zoomIn, zoomOut, zoomTo, screenToFlowCoordi
 const interaction=useInteractionStore();
 useCanvasGestures(container,viewport,setViewport);
 function canvasContextMenu(event:MouseEvent){if((event.target as Element).closest('.unified-surface,.panel,.canvas-dock'))return;interaction.openMenu({kind:'canvas',x:event.clientX,y:event.clientY})}
-function canvasCommand(event:Event){const detail=(event as CustomEvent).detail;if(detail?.action==='fit')void fitView({padding:.2,duration:200});else if(detail?.action==='zoom-reset')void zoomTo(1);else if(detail?.action==='add'){const position=screenToFlowCoordinate({x:detail.x,y:detail.y});panelStore.addPanel({type:'terminal',title:'Terminal',position,size:{w:600,h:400},minimized:false})}}
+function canvasCommand(event:Event){const detail=(event as CustomEvent).detail;if(detail?.action==='fit')void fitView({padding:.2,duration:200});else if(detail?.action==='zoom-reset')void zoomTo(1);else if(detail?.action==='plugin-create'){usePluginStore().create(detail.pluginId,detail.typeId,screenToFlowCoordinate({x:detail.x,y:detail.y}))}else if(detail?.action==='add'){const position=screenToFlowCoordinate({x:detail.x,y:detail.y});panelStore.addPanel({type:'terminal',title:'Terminal',position,size:{w:600,h:400},minimized:false})}}
 onMounted(()=>window.addEventListener('canvas:command',canvasCommand));
 onBeforeUnmount(()=>window.removeEventListener('canvas:command',canvasCommand));
 let restoringViewport = false;
@@ -98,12 +99,13 @@ async function restoreViewport() {
 watch(() => settings.restoreRevision, restoreViewport);
 watch(viewport, value => { surfaces.viewport={...value}; if (canvasReady.value && !restoringViewport) settings.recordViewport(value); }, {deep:true,immediate:true});
 
+const surfaceIds=computed<PanelSurfaceId[]>(()=>['agent','settings',...panelStore.panels.filter(usesPanelSurface).map(p=>panelSurfaceId(p.id))]);
 const nodes = computed<Node[]>({
-  get: () => [...panelStore.panels.map(panel => ({
+  get: () => [...panelStore.panels.filter(p=>!usesPanelSurface(p)).map(panel => ({
     id: panel.id, type: 'panel', position: panel.position, data: panel,
     dragHandle: '.panel-header',
     style: { width: `${panel.size.w}px`, height: `${panel.minimized ? 40 : panel.size.h}px`, zIndex: panel.zIndex },
-  })), ...(['agent','settings'] as PanelSurfaceId[]).filter(id => surfaces.current[id].mode === 'canvas' && surfaces.current[id].visible).map(id => { const s=surfaces.current[id]; return { id:`surface:${workspace.activeWorkspaceId}:${id}`,type:'surface',position:{x:s.canvas.x,y:s.canvas.y},data:{surfaceId:id,workspaceId:workspace.activeWorkspaceId},draggable:false,connectable:false,selectable:true,selected:surfaces.selectedIds.includes(id),width:s.canvas.width,height:s.canvas.height,style:{width:`${s.canvas.width}px`,height:`${s.canvas.height}px`,zIndex:100} }; })],
+  })), ...surfaceIds.value.filter(id => surfaces.current[id]?.mode === 'canvas' && surfaces.current[id].visible).map(id => { const s=surfaces.current[id]; return { id:`surface:${workspace.activeWorkspaceId}:${id}`,type:'surface',position:{x:s.canvas.x,y:s.canvas.y},data:{surfaceId:id,workspaceId:workspace.activeWorkspaceId},draggable:false,connectable:false,selectable:true,selected:surfaces.selectedIds.includes(id),width:s.canvas.width,height:s.canvas.height,style:{width:`${s.canvas.width}px`,height:`${s.canvas.height}px`,zIndex:100} }; })],
   set: updated => {
     updated.forEach(node => {
       const panel = panelStore.getPanelById(node.id);
@@ -127,8 +129,8 @@ function updateBoxSelection(event:PointerEvent){
   if(width+height<5)return
   event.preventDefault();suppressPaneSelection=true
   const bounds=container.value.getBoundingClientRect();selectionBox.value={x:left-bounds.x,y:top-bounds.y,width,height}
-  surfaces.selectedIds=(['agent','settings'] as PanelSurfaceId[]).filter(id=>{
-    const el=surfaces.targets[surfaces.key(id)];if(!el||surfaces.current[id].mode!=='canvas'||!surfaces.current[id].visible)return false
+  surfaces.selectedIds=surfaceIds.value.filter(id=>{
+    const el=surfaces.targets[surfaces.key(id)];if(!el||surfaces.current[id]?.mode!=='canvas'||!surfaces.current[id].visible)return false
     const r=el.getBoundingClientRect();return left<r.right&&left+width>r.left&&top<r.bottom&&top+height>r.top
   })
 }
