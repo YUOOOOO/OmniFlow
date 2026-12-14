@@ -1,3 +1,5 @@
+export * from "./commands";
+
 export type Point = Readonly<{ x: number; y: number }>;
 export type TextNode = Readonly<{ id: string; position: Point; text: string }>;
 export type TextCanvas = Readonly<{

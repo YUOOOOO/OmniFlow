@@ -3,7 +3,13 @@ import { Panel, useReactFlow } from "@xyflow/react";
 import type { TextCommand, TextHistory } from "@omniflow/core";
 import "./toolbar.css";
 
-export type Tool = "select" | "hand" | "text";
+import {
+  commands,
+  useCommands,
+  useCanvasCommands,
+  type Tool,
+  type Popup,
+} from "./commands";
 import { Settings } from "./Settings";
 import { usePreferences } from "./preferences";
 function useLabels() {
@@ -67,11 +73,12 @@ function ToolButton({
   ...props
 }: ComponentProps<"button"> & { icon: Exclude<keyof typeof paths, "check"> }) {
   const labels = useLabels();
+  const { hints } = useCommands();
   return (
     <button
       type="button"
       aria-label={labels[icon]}
-      title={labels[icon]}
+      {...hints(icon, labels[icon])}
       {...props}
     >
       <Icon name={icon} />
@@ -122,7 +129,10 @@ function CanvasName({
         if (event.detail === 0) setEditing(true);
       }}
       onKeyDown={(event) => {
-        if (event.key === "F2") setEditing(true);
+        if (event.key === "F2" && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          setEditing(true);
+        }
       }}
     >
       {name}
@@ -146,9 +156,7 @@ export function CanvasToolbar({
 }: Props) {
   const labels = useLabels();
   const { current, past, future } = history;
-  const [popup, setPopup] = useState<"hover" | "pinned" | "settings" | null>(
-    null,
-  );
+  const [popup, setPopup] = useState<Popup>(null);
   const workspaceOpen = popup === "hover" || popup === "pinned";
   const workspace = useRef<HTMLButtonElement>(null);
   const settings = useRef<HTMLButtonElement>(null);
@@ -162,23 +170,7 @@ export function CanvasToolbar({
       setPopup(null);
     }
   }, [dragging]);
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (
-        !event.ctrlKey ||
-        event.altKey ||
-        event.shiftKey ||
-        event.key !== "," ||
-        event.isComposing
-      )
-        return;
-      event.preventDefault();
-      cancelTimer();
-      if (!dragging) setPopup("settings");
-    }
-    window.addEventListener("keydown", shortcut, true);
-    return () => window.removeEventListener("keydown", shortcut, true);
-  }, [dragging]);
+  useCanvasCommands(setTool, dispatch, setPopup, timer, dragging);
   useEffect(() => {
     if (!workspaceOpen) return;
     const trigger = workspace.current;
@@ -284,34 +276,30 @@ export function CanvasToolbar({
           key={value}
           icon={value}
           aria-pressed={tool === value}
-          onClick={() => setTool(value)}
+          onClick={() => commands.execute(value)}
         />
       ))}
       <i />
       <ToolButton
         icon="undo"
         disabled={dragging || !past.length}
-        onClick={() => dispatch({ type: "undo" })}
+        onClick={() => commands.execute("undo")}
       />
       <ToolButton
         icon="redo"
         disabled={dragging || !future.length}
-        onClick={() => dispatch({ type: "redo" })}
+        onClick={() => commands.execute("redo")}
       />
       <i />
       <ToolButton
         icon="settings"
         ref={settings}
         aria-haspopup="dialog"
-        aria-keyshortcuts="Control+,"
-        title={labels.settings + " (Ctrl+,)"}
-        onClick={() => {
-          cancelTimer();
-          setPopup("settings");
-        }}
+        onClick={() => commands.execute("settings")}
       />
-      {popup === "settings" && (
+      {(popup === "settings" || popup === "shortcuts") && (
         <Settings
+          shortcuts={popup === "shortcuts"}
           onClose={() => {
             setPopup(null);
             if (document.activeElement === document.body)

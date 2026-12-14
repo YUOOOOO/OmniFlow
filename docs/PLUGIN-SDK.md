@@ -9,6 +9,28 @@
 - 独立工具可贡献命令、菜单、快捷键、工具栏和设置。建议先以文本编辑与独立排列命令验证。数据端口和主题扩展预留，首版不执行工作流。
 - 视图读取只读数据，通过宿主命令提交更改，宿主统一处理撤销、保存和多窗口通知。界面文案提供简中和英文。全局默认配置与工作区覆盖分开存放。
 
+## 命令注册（T17）
+
+宿主在挂载画布后向随应用发布的插件传入 `registerPluginCommand`，签名由 `@omniflow/core` 的 `CommandRegistration` 导出。插件无需引用渲染层或监听 window。激活函数可直接返回注销函数。
+
+```ts
+import type { CommandRegistration } from "@omniflow/core";
+
+export function activate(register: CommandRegistration, run: () => void) {
+  return register({
+    id: "example.inspect",
+    name: { zh: "检查选中项", en: "Inspect selection" },
+    category: "plugins",
+    defaults: ["Alt+I"],
+    run,
+  });
+}
+```
+
+- 保持带命名空间的 ID 稳定，提供双语名称。分类取 `tools`、`edit`、`view`、`app`、`plugins`。`defaults` 是组合键数组，可空。重复 ID 或非法默认键会抛错，已有注册保留。默认键重复时按注册顺序生效，后注册的命令仍可从设置改绑。
+- 停用时调用返回函数，重复调用安全。列表、搜索和分发随注册变动。重新注册同 ID 恢复本机覆盖，恢复全部会同时清除未激活插件的覆盖。
+- 迁移已有操作时将原执行函数传给 `run`，移除对应的全局监听。按钮走 `execute(id)`，文档修改仍走原历史命令。仅新增核心导出，不改变 `TextCommand` 和原有偏好格式。第三方加载与权限不在本次范围。
+
 ## 生命周期与故障
 
 注册清单 → 首次使用时激活 → 挂载视图 → 卸载视图 → 停用并释放订阅。视图卸载不取消后台任务。重复启停不能重复注册事件。异常限定在对应节点或工具，其他节点仍可操作。

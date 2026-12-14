@@ -515,7 +515,152 @@ async function checkSettings(page, version) {
         .waitFor({ state: "attached" });
   }
 }
+async function checkShortcuts(page) {
+  const press = (key) => page.keyboard.press(key);
+  const dialog = page.getByRole("dialog");
+  const click = (name) =>
+    dialog.getByRole("button", { name, exact: true }).click();
+  const tool = async (key, name) => {
+    await press(key);
+    await page
+      .locator(`.canvas-toolbar [aria-label="${name}"][aria-pressed=true]`)
+      .waitFor();
+  };
+  await tool("h", "抓手");
+  await tool("t", "文本");
+  await tool("v", "选择");
+  await press("Control+-");
+  const reset = buttonFor(page, /^复位视图$/);
+  await waitForState(
+    async () => (await reset.innerText()) !== "100%",
+    "zoom shortcut",
+  );
+  await press("Control+0");
+  await waitForState(
+    async () => (await reset.innerText()) === "100%",
+    "reset shortcut",
+  );
+  await page.evaluate(() => {
+    for (const extra of [
+      { isComposing: true },
+      { keyCode: 229 },
+      { repeat: true },
+    ]) {
+      globalThis.document.body.dispatchEvent(
+        new globalThis.KeyboardEvent("keydown", {
+          key: "h",
+          bubbles: true,
+          ...extra,
+        }),
+      );
+    }
+  });
+  assert.equal(
+    await buttonFor(page, /^选择$/).getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.mouse.click(80, 120);
+  for (const target of [
+    page.locator(".note").first(),
+    page.locator("button.canvas-name"),
+  ]) {
+    await target.dblclick();
+    const editor = page.getByRole("textbox");
+    await editor.waitFor();
+    await press("Control+,");
+    await press("Shift+/");
+    await press("h");
+    assert.equal(await dialog.count(), 0);
+    assert.ok(await focused(editor));
+    assert.equal(
+      await buttonFor(page, /^选择$/).getAttribute("aria-pressed"),
+      "true",
+    );
+    await press("Escape");
+  }
+  await press("Shift+/");
+  const search = dialog.getByRole("searchbox");
+  await search.fill(" ctrl + y ");
+  assert.deepEqual(await dialog.locator(".binding kbd").allTextContents(), [
+    "Ctrl+Shift+Z",
+    "Ctrl+Y",
+  ]);
+  await search.fill("Hand");
+  assert.equal(await dialog.locator(".binding").count(), 1);
+  await search.fill("抓手");
+  await search.press("Control+,");
+  assert.equal(await search.inputValue(), "抓手");
+  await search.fill("");
+  const filter = dialog.getByRole("combobox");
+  await filter.selectOption("tools");
+  assert.equal(await dialog.locator(".binding").count(), 3);
+  await filter.selectOption("");
+  await click("录制 抓手");
+  await press("Escape");
+  await click("录制 抓手");
+  await press("v");
+  const conflict = dialog.getByRole("alert");
+  assert.match(await conflict.innerText(), /选择/);
+  await click("取消");
+  await click("录制 抓手");
+  await press("v");
+  await click("替换");
+  await press("Escape");
+  await tool("v", "抓手");
+  assert.equal(await buttonFor(page, /^选择$/).getAttribute("title"), "选择");
+  await press("Shift+/");
+  await click("恢复默认 选择");
+  assert.match(await conflict.innerText(), /抓手/);
+  await click("替换");
+  await click("恢复默认 抓手");
+  await click("录制 抓手");
+  await press("Control+Alt+k");
+  await click("清除 文本");
+  await press("Escape");
+  assert.equal(
+    await buttonFor(page, /^抓手$/).getAttribute("aria-keyshortcuts"),
+    "Control+Alt+K",
+  );
+  await tool("v", "选择");
+  await press("h");
+  await press("t");
+  assert.equal(
+    await buttonFor(page, /^选择$/).getAttribute("aria-pressed"),
+    "true",
+  );
+  await tool("Control+Alt+k", "抓手");
+  await tool("v", "选择");
+  globalThis.console.log(
+    "T17 tools, view, input/IME guards, search, recording, conflict and clear passed",
+  );
+}
+
+async function checkShortcutRestart(page) {
+  await page.keyboard.press("Control+Alt+k");
+  const hand = buttonFor(page, /^Hand$/);
+  assert.equal(await hand.getAttribute("title"), "Hand (Ctrl+Alt+K)");
+  assert.equal(await hand.getAttribute("aria-pressed"), "true");
+  assert.equal(
+    await buttonFor(page, /^Text$/).getAttribute("aria-keyshortcuts"),
+    null,
+  );
+  await page.keyboard.press("Control+,");
+  await buttonFor(page, /^Shortcuts$/).click();
+  await buttonFor(page, /^Reset all shortcuts$/).click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("t");
+  assert.equal(
+    await buttonFor(page, /^Text$/).getAttribute("aria-pressed"),
+    "true",
+  );
+  await page.keyboard.press("v");
+  globalThis.console.log(
+    "T17 English bindings after restart, toolbar and reset all passed",
+  );
+}
+
 async function checkRestart(page) {
+  await checkShortcutRestart(page);
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   const grid = page.locator(".react-flow__background pattern path");
   await grid.waitFor({ state: "attached" });
@@ -722,6 +867,7 @@ async function run(phase) {
       await checkTools(page);
       await checkLayout(page, window);
       await window.evaluate((w) => w.setContentSize(800, 600));
+      await checkShortcuts(page);
       await checkSettings(
         page,
         await app.evaluate(({ app }) => app.getVersion()),

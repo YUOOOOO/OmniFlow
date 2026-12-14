@@ -1,4 +1,5 @@
-import { useEffect, useReducer, useState } from "react";
+import { useReducer, useState } from "react";
+import { commands, useCommands, type Tool } from "./commands";
 import {
   Background,
   BackgroundVariant,
@@ -14,7 +15,7 @@ import {
 import { applyTextCommand, type Point, type TextHistory } from "@omniflow/core";
 import "@xyflow/react/dist/style.css";
 import "./canvas.css";
-import { CanvasToolbar, type Tool } from "./CanvasToolbar";
+import { CanvasToolbar } from "./CanvasToolbar";
 
 import { usePreferences, type Pattern } from "./preferences";
 
@@ -97,36 +98,29 @@ const maxZoom = 2;
 function ZoomPanel() {
   const labels = useLabels();
   const { zoom } = useViewport();
-  const flow = useReactFlow();
+  const { hints } = useCommands();
   return (
     <Panel position="bottom-right" className="zoom-panel">
       <button
-        title={labels.minus}
+        {...hints("minus", labels.minus)}
         aria-label={labels.minus}
         disabled={zoom <= minZoom}
-        onClick={() => void flow.zoomOut()}
+        onClick={() => commands.execute("minus")}
       >
         −
       </button>
       <button
-        title={labels.reset}
+        {...hints("reset", labels.reset)}
         aria-label={labels.reset}
-        onClick={() => {
-          const selected = flow.getNodes().filter((node) => node.selected);
-          void flow.fitView({
-            minZoom: 1,
-            maxZoom: 1,
-            nodes: selected.length ? selected : undefined,
-          });
-        }}
+        onClick={() => commands.execute("reset")}
       >
         {Math.round(zoom * 100)}%
       </button>
       <button
-        title={labels.plus}
+        {...hints("plus", labels.plus)}
         aria-label={labels.plus}
         disabled={zoom >= maxZoom}
-        onClick={() => void flow.zoomIn()}
+        onClick={() => commands.execute("plus")}
       >
         +
       </button>
@@ -148,26 +142,6 @@ function CanvasView() {
   const [tool, setTool] = useState<Tool>("select");
   const [pattern, setPattern] = useState<Pattern>(preferences.background);
   const dragging = !!preview;
-  useEffect(() => {
-    function handleKey(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        !(event.ctrlKey || event.metaKey) ||
-        event.altKey ||
-        (event.target instanceof HTMLElement &&
-          event.target.closest("input,textarea,[contenteditable]"))
-      )
-        return;
-      const key = event.key.toLowerCase();
-      if (key !== "z" && (key !== "y" || event.shiftKey)) return;
-      event.preventDefault();
-      if (!dragging)
-        dispatch({ type: event.shiftKey || key === "y" ? "redo" : "undo" });
-    }
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [dragging]);
   const notes: Note[] = history.current.nodes.map(({ id, text, position }) => ({
     id,
     type: "note",

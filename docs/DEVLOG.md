@@ -70,3 +70,11 @@ Alma 与开发成员在 apps/desktop 增加五类全局偏好与当前画布背�
 ## 2026-12-15 · P02/P03/P09 验收通过
 
 用户确认 88ad886 的工具栏、部分框选、设置与弹窗拖动通过。Alma 核对仅有文档补记，沿用上述测试结果，快进合入 develop。下一项在独立分支开发自定义快捷键。
+
+## 2026-12-15 · T17 P02/P08/P09 自定义快捷键
+
+- Developer 在 `feat/keyboard-shortcuts` 基于 4bc60db 先登记再开发。改动 core 的命令注册与公开导出、commands 单测，桌面 Canvas、CanvasToolbar、Settings、commands、Shortcuts、样式、smoke，以及 PRD、DESIGN、PLUGIN-SDK、TESTING、PROGRESS、DEVLOG 和 CHANGELOG。原有未跟踪的 DEVELOPMENT-GUIDE.md 保留。
+- 画布与工具栏复用同一注册表，问号直达快捷键页。以稳定 ID 在 `omniflow.shortcuts.v1` 本机保存覆盖，空数组表示清除，无记录使用默认。重做保留两个默认键。录制替换整项，抢占其他命令的键需明确确认。输入框、组合输入、设置和拖动隔离。
+- 首次专项 smoke 中前序多选框挡住双击，测试先点击空白取消多选后通过。三命令共用 V 的单测曾收到 b.plugin，预期 c.plugin，替换时排除被遮蔽的默认键后通过。首次格式检查报 11 个 CRLF 文件，核对 `--end-of-line auto` 通过后统一 LF，未产生无关代码差异。
+- Windows、Node 24.23.0 下依次运行 `npx --yes pnpm@10.28.2` 的 `format:check`、`lint`、`typecheck`、`test`（18/18）、`build`、`smoke`，最终全部通过。三次独立 Electron 启动正常退出，覆盖设置拖动与窄窗旧用例、改绑和重启，临时配置已清理。`git diff --check` 通过。
+- 按要求未提交、未另开会话，未关闭用户应用。插件启停用单测验证，IME 使用合成事件。未测实体输入法候选窗、跨平台键盘布局与安装包。下一步在目标设备复验输入法及系统保留键。回退只撤销 T17 差异和新增源码、单测，旧版忽略独立快捷键配置。

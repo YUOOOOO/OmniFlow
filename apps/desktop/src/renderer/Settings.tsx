@@ -7,6 +7,8 @@ import {
   usePatternLabels,
   usePreferences,
 } from "./preferences";
+import { Shortcuts } from "./Shortcuts";
+import { commands, useCommands } from "./commands";
 import "./settings.css";
 
 const categories = [
@@ -14,10 +16,13 @@ const categories = [
   "appearance",
   "canvas",
   "operation",
+  "shortcuts",
   "about",
 ] as const;
 type Category = (typeof categories)[number];
 const icons: Record<Category, string> = {
+  shortcuts:
+    "M2 5h20v14H2zM5 9h2m2 0h2m2 0h2m2 0h2M5 12h2m2 0h2m2 0h2m2 0h2M8 15h8",
   general:
     "M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z",
   appearance: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18m3-17v16m3-14v12",
@@ -177,6 +182,8 @@ function CategoryContent({ category }: { category: Category }) {
           />
         </SettingRow>
       );
+    case "shortcuts":
+      return <Shortcuts />;
     case "about":
       return (
         <SettingRow
@@ -191,9 +198,18 @@ function CategoryContent({ category }: { category: Category }) {
   }
 }
 
-export function Settings({ onClose }: { onClose: () => void }) {
+export function Settings({
+  onClose,
+  shortcuts,
+}: {
+  onClose: () => void;
+  shortcuts: boolean;
+}) {
   const { zh, update, saveFailed } = usePreferences();
-  const [category, setCategory] = useState<Category>("general");
+  const { saveFailed: shortcutError } = useCommands();
+  const [category, setCategory] = useState<Category>(
+    shortcuts ? "shortcuts" : "general",
+  );
   const ref = useRef<HTMLDialogElement>(null);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const labels = zh
@@ -202,6 +218,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
         appearance: "外观",
         canvas: "画布",
         operation: "操作",
+        shortcuts: zh ? "快捷键" : "Shortcuts",
         about: "关于",
       }
     : {
@@ -209,6 +226,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
         appearance: "Appearance",
         canvas: "Canvas",
         operation: "Interaction",
+        shortcuts: zh ? "快捷键" : "Shortcuts",
         about: "About",
       };
   useLayoutEffect(() => {
@@ -301,7 +319,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
       </section>
       <div className="settings-foot">
         <span role="status">
-          {saveFailed
+          {saveFailed || shortcutError
             ? zh
               ? "保存失败，更改仅本次有效"
               : "Save failed. Changes apply to this session only."
@@ -309,9 +327,15 @@ export function Settings({ onClose }: { onClose: () => void }) {
               ? "偏好自动保存在本机"
               : "Preferences save on this device"}
         </span>
-        <button onClick={() => update(defaults)}>
-          {zh ? "恢复默认值" : "Restore defaults"}
-        </button>
+        {category === "shortcuts" ? (
+          <button onClick={() => commands.resetAll()}>
+            {zh ? "恢复全部快捷键" : "Reset all shortcuts"}
+          </button>
+        ) : (
+          <button onClick={() => update(defaults)}>
+            {zh ? "恢复默认值" : "Restore defaults"}
+          </button>
+        )}
       </div>
     </dialog>,
     document.body,
