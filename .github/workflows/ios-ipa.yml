@@ -27,7 +27,7 @@ jobs:
           app=Payload/OmniFlow.app
           test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.yuooooo.omniflow.ios
           test -s "$app/Web/core.js"
-          lipo -verify_arch arm64 "$app/$(plutil -extract CFBundleExecutable raw "$app/Info.plist")"
+          lipo "$app/$(plutil -extract CFBundleExecutable raw "$app/Info.plist")" -verify_arch arm64
           ditto -c -k --keepParent --norsrc Payload OmniFlow-iOS-unsigned.ipa
           shasum -a 256 OmniFlow-iOS-unsigned.ipa > SHA256SUMS.txt
           cat SHA256SUMS.txt
