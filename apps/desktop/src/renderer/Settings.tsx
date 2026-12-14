@@ -1,0 +1,289 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { version } from "../../package.json";
+import {
+  defaults,
+  patterns,
+  usePatternLabels,
+  usePreferences,
+} from "./preferences";
+import "./settings.css";
+
+const categories = [
+  "general",
+  "appearance",
+  "canvas",
+  "operation",
+  "about",
+] as const;
+type Category = (typeof categories)[number];
+const icons: Record<Category, string> = {
+  general:
+    "M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z",
+  appearance: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18m3-17v16m3-14v12",
+  canvas: "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z",
+  operation: "M4 3.5 20.5 11l-7 2.3L11 20.5Z",
+  about: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 8v5m0-9v.5",
+};
+function SettingRow({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="setting-row" role="group" aria-label={label}>
+      <div>
+        <b>{label}</b>
+        {hint && <p>{hint}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Choices<T extends string>({
+  values,
+  labels,
+  selected,
+  change,
+  preview,
+}: {
+  values: readonly T[];
+  labels: Record<T, string>;
+  selected: T;
+  change: (value: T) => void;
+  preview?: boolean;
+}) {
+  return (
+    <div className="choices">
+      {values.map((value) => (
+        <button
+          key={value}
+          aria-pressed={selected === value}
+          onClick={() => change(value)}
+        >
+          {preview && <span aria-hidden="true" className={`swatch ${value}`} />}
+          {labels[value]}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function CategoryContent({ category }: { category: Category }) {
+  const { preferences, update, zh } = usePreferences();
+  const backgrounds = usePatternLabels();
+  switch (category) {
+    case "general":
+      return (
+        <SettingRow
+          label={zh ? "界面语言" : "Language"}
+          hint={
+            zh
+              ? "切换语言会保留画布名称和文本。"
+              : "Canvas names and text stay unchanged."
+          }
+        >
+          <Choices
+            values={["zh-CN", "en"] as const}
+            labels={{ "zh-CN": "简体中文", en: "English" }}
+            selected={preferences.language}
+            change={(language) => update({ language })}
+          />
+        </SettingRow>
+      );
+    case "appearance":
+      return (
+        <SettingRow
+          label={zh ? "主题" : "Theme"}
+          hint={
+            zh
+              ? "跟随系统时，外观会随设备切换。"
+              : "System follows your device’s color scheme."
+          }
+        >
+          <Choices
+            values={["light", "dark", "system"] as const}
+            labels={
+              zh
+                ? { light: "浅色", dark: "深色", system: "跟随系统" }
+                : { light: "Light", dark: "Dark", system: "System" }
+            }
+            selected={preferences.theme}
+            change={(theme) => update({ theme })}
+          />
+        </SettingRow>
+      );
+    case "canvas":
+      return (
+        <>
+          <SettingRow
+            label={zh ? "默认背景" : "Default background"}
+            hint={
+              zh
+                ? "仅用于新画布。右键点击空白处可更改当前背景。"
+                : "For new canvases. Right-click empty space to change this canvas."
+            }
+          >
+            <Choices
+              values={patterns}
+              labels={backgrounds}
+              selected={preferences.background}
+              change={(background) => update({ background })}
+              preview
+            />
+          </SettingRow>
+          <SettingRow
+            label={zh ? "网格吸附" : "Snap to grid"}
+            hint={
+              zh
+                ? "拖动节点时按 22 像素间距对齐。"
+                : "Align dragged nodes to a 22 px grid."
+            }
+          >
+            <button
+              className="setting-switch"
+              role="switch"
+              aria-label={zh ? "网格吸附" : "Snap to grid"}
+              aria-checked={preferences.snap}
+              onClick={() => update({ snap: !preferences.snap })}
+            />
+          </SettingRow>
+        </>
+      );
+    case "operation":
+      return (
+        <SettingRow
+          label={zh ? "框选范围" : "Box selection"}
+          hint={
+            zh
+              ? "部分框选只需碰到节点，完全框选需包住整个节点。"
+              : "Partial selects intersecting nodes. Full requires the entire node to be inside."
+          }
+        >
+          <Choices
+            values={["partial", "full"] as const}
+            labels={
+              zh
+                ? { partial: "部分框选", full: "完全框选" }
+                : { partial: "Partial", full: "Full" }
+            }
+            selected={preferences.selection}
+            change={(selection) => update({ selection })}
+          />
+        </SettingRow>
+      );
+    case "about":
+      return (
+        <SettingRow
+          label="OmniFlow"
+          hint={zh ? "本地优先的无限画布" : "A local-first infinite canvas"}
+        >
+          <span className="version">
+            {zh ? "版本" : "Version"} {version}
+          </span>
+        </SettingRow>
+      );
+  }
+}
+
+export function Settings({ onClose }: { onClose: () => void }) {
+  const { zh, update, saveFailed } = usePreferences();
+  const [category, setCategory] = useState<Category>("general");
+  const ref = useRef<HTMLDialogElement>(null);
+  const labels = zh
+    ? {
+        general: "常规",
+        appearance: "外观",
+        canvas: "画布",
+        operation: "操作",
+        about: "关于",
+      }
+    : {
+        general: "General",
+        appearance: "Appearance",
+        canvas: "Canvas",
+        operation: "Interaction",
+        about: "About",
+      };
+  useLayoutEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return createPortal(
+    <dialog
+      ref={ref}
+      className="settings-dialog"
+      aria-labelledby="settings-title"
+      onClose={onClose}
+      onKeyDown={(event) => event.stopPropagation()}
+    >
+      <div className="settings-top">
+        <h2 id="settings-title">{zh ? "系统设置" : "Settings"}</h2>
+        <button
+          aria-label={zh ? "关闭设置" : "Close settings"}
+          onClick={() => ref.current?.close()}
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <path d="M3 3l10 10M3 13 13 3" />
+          </svg>
+        </button>
+      </div>
+      <nav aria-label={zh ? "设置分类" : "Settings categories"}>
+        {categories.map((value) => (
+          <button
+            key={value}
+            aria-current={category === value ? "page" : undefined}
+            onClick={() => setCategory(value)}
+          >
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d={icons[value]} />
+            </svg>
+            {labels[value]}
+          </button>
+        ))}
+      </nav>
+      <section key={category}>
+        <h3>{labels[category]}</h3>
+        <CategoryContent category={category} />
+      </section>
+      <div className="settings-foot">
+        <span role="status">
+          {saveFailed
+            ? zh
+              ? "保存失败，更改仅本次有效"
+              : "Save failed. Changes apply to this session only."
+            : zh
+              ? "偏好自动保存在本机"
+              : "Preferences save on this device"}
+        </span>
+        <button onClick={() => update(defaults)}>
+          {zh ? "恢复默认值" : "Restore defaults"}
+        </button>
+      </div>
+    </dialog>,
+    document.body,
+  );
+}

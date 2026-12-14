@@ -7,6 +7,24 @@
   --danger: #c72737;
   --on-danger: #fff;
   --focus: #3669db;
+  --backdrop: #17203738;
+  --switch-knob: #fff;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #16191f;
+  --dot: #353c48;
+  --card: #21252e;
+  --ink: #edf1fa;
+  --control: #d3dae8;
+  --muted: #a6b1c6;
+  --hover: #c6d5ff16;
+  --focus: #90b4ff;
+  --backdrop: #07090e80;
+  --shadow: 0 4px 18px #0002, 0 1px 3px #0002;
+  --floating-shadow: 0 8px 28px #0004;
+  --switch-knob: #141a25;
 }
 body {
   margin: 0;

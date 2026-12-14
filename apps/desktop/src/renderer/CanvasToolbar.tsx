@@ -4,41 +4,35 @@ import type { TextCommand, TextHistory } from "@omniflow/core";
 import "./toolbar.css";
 
 export type Tool = "select" | "hand" | "text";
-export type Pattern = "dots" | "grid" | "solid";
-const labels = navigator.language.startsWith("zh")
-  ? {
-      toolbar: "画布工具栏",
-      workspace: "工作区",
-      memory: "当前工作区 · 仅内存",
-      rename: "重命名画布",
-      select: "选择",
-      hand: "抓手",
-      text: "文本",
-      undo: "撤销",
-      redo: "重做",
-      settings: "设置",
-      background: "画布背景",
-      dots: "点阵",
-      grid: "网格",
-      solid: "纯色",
-    }
-  : {
-      toolbar: "Canvas tools",
-      workspace: "Workspace",
-      memory: "Workspace · In memory",
-      rename: "Rename canvas",
-      select: "Select",
-      hand: "Hand",
-      text: "Text",
-      undo: "Undo",
-      redo: "Redo",
-      settings: "Settings",
-      background: "Canvas background",
-      dots: "Dots",
-      grid: "Grid",
-      solid: "Solid",
-    };
-
+import { Settings } from "./Settings";
+import { usePreferences } from "./preferences";
+function useLabels() {
+  return usePreferences().zh
+    ? {
+        toolbar: "画布工具栏",
+        workspace: "工作区",
+        memory: "当前工作区 · 仅内存",
+        rename: "重命名画布",
+        select: "选择",
+        hand: "抓手",
+        text: "文本",
+        undo: "撤销",
+        redo: "重做",
+        settings: "设置",
+      }
+    : {
+        toolbar: "Canvas tools",
+        workspace: "Workspace",
+        memory: "Workspace · In memory",
+        rename: "Rename canvas",
+        select: "Select",
+        hand: "Hand",
+        text: "Text",
+        undo: "Undo",
+        redo: "Redo",
+        settings: "Settings",
+      };
+}
 const paths = {
   workspace:
     "M5 3.5h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2ZM9 4v16m0-10h12",
@@ -48,7 +42,7 @@ const paths = {
   undo: "M9 5 3.5 10.5 9 16m-5.5-5.5H14a6.5 6.5 0 0 1 6.5 6.5v1",
   redo: "M15 5 20.5 10.5 15 16m5.5-5.5H10A6.5 6.5 0 0 0 3.5 17v1",
   settings:
-    "M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Zm7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0Z",
+    "M9.5 4 10 2h4l.5 2 2.2 1.3 2-.6 2 3.5-1.5 1.5v4.6l1.5 1.5-2 3.5-2-.6-2.2 1.3-.5 2h-4l-.5-2-2.2-1.3-2 .6-2-3.5 1.5-1.5V9.7L3.3 8.2l2-3.5 2 .6ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0Z",
   check: "m5 12 4.5 4.5L19 7",
 };
 function Icon({ name }: { name: keyof typeof paths }) {
@@ -72,6 +66,7 @@ function ToolButton({
   icon,
   ...props
 }: ComponentProps<"button"> & { icon: Exclude<keyof typeof paths, "check"> }) {
+  const labels = useLabels();
   return (
     <button
       type="button"
@@ -91,6 +86,7 @@ function CanvasName({
   name: string;
   rename: (name: string) => void;
 }) {
+  const labels = useLabels();
   const [editing, setEditing] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   return editing ? (
@@ -139,8 +135,6 @@ type Props = {
   dispatch: (command: TextCommand) => void;
   tool: Tool;
   setTool: (tool: Tool) => void;
-  pattern: Pattern;
-  setPattern: (pattern: Pattern) => void;
   dragging: boolean;
 };
 export function CanvasToolbar({
@@ -148,10 +142,9 @@ export function CanvasToolbar({
   dispatch,
   tool,
   setTool,
-  pattern,
-  setPattern,
   dragging,
 }: Props) {
+  const labels = useLabels();
   const { current, past, future } = history;
   const [popup, setPopup] = useState<"hover" | "pinned" | "settings" | null>(
     null,
@@ -170,8 +163,25 @@ export function CanvasToolbar({
     }
   }, [dragging]);
   useEffect(() => {
-    if (!popup) return;
-    const trigger = popup === "settings" ? settings.current : workspace.current;
+    function shortcut(event: KeyboardEvent) {
+      if (
+        !event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey ||
+        event.key !== "," ||
+        event.isComposing
+      )
+        return;
+      event.preventDefault();
+      cancelTimer();
+      if (!dragging) setPopup("settings");
+    }
+    window.addEventListener("keydown", shortcut, true);
+    return () => window.removeEventListener("keydown", shortcut, true);
+  }, [dragging]);
+  useEffect(() => {
+    if (!workspaceOpen) return;
+    const trigger = workspace.current;
     function dismiss() {
       cancelTimer();
       setPopup(null);
@@ -200,7 +210,7 @@ export function CanvasToolbar({
       window.removeEventListener("keydown", escape, true);
       window.removeEventListener("click", outside, true);
     };
-  }, [popup]);
+  }, [workspaceOpen]);
   return (
     <Panel
       position="bottom-center"
@@ -289,36 +299,26 @@ export function CanvasToolbar({
         onClick={() => dispatch({ type: "redo" })}
       />
       <i />
-      <div className="tool-anchor">
-        <ToolButton
-          icon="settings"
-          ref={settings}
-          aria-expanded={popup === "settings"}
-          aria-controls={popup === "settings" ? "settings" : undefined}
-          onClick={() => setPopup(popup === "settings" ? null : "settings")}
+      <ToolButton
+        icon="settings"
+        ref={settings}
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Control+,"
+        title={labels.settings + " (Ctrl+,)"}
+        onClick={() => {
+          cancelTimer();
+          setPopup("settings");
+        }}
+      />
+      {popup === "settings" && (
+        <Settings
+          onClose={() => {
+            setPopup(null);
+            if (document.activeElement === document.body)
+              settings.current?.focus();
+          }}
         />
-        {popup === "settings" && (
-          <div
-            id="settings"
-            className="tool-popup settings-popup"
-            role="group"
-            aria-label={labels.background}
-          >
-            <strong>{labels.background}</strong>
-            {(["dots", "grid", "solid"] as const).map((value) => (
-              <button
-                key={value}
-                aria-pressed={pattern === value}
-                onClick={() => setPattern(value)}
-              >
-                <span className={`swatch ${value}`} />
-                {labels[value]}
-                {pattern === value && <Icon name="check" />}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      )}
     </Panel>
   );
 }

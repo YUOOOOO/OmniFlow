@@ -45,6 +45,7 @@ async function checkCanvas(page) {
   for (const button of ["right", "middle"]) {
     const before = await center();
     await drag(button, 100, 110, 40, 30);
+    assert.equal(await page.getByText(/画布背景|Canvas background/).count(), 0);
     await waitForState(
       () => at(before.x + 40, before.y + 30),
       button + " pan failed",
@@ -284,13 +285,7 @@ async function checkTools(page) {
   await waitForState(() => bothMoved(0), "group drag was not one undo");
   const settings = button(/^(设置|Settings)$/);
   await settings.click();
-  const pattern = page.locator(".react-flow__background");
-  await button(/^(网格|Grid)$/).click();
-  await pattern.locator("pattern path").waitFor({ state: "attached" });
-  await button(/^(纯色|Solid)$/).click();
-  await pattern.waitFor({ state: "detached" });
-  await button(/^(点阵|Dots)$/).click();
-  await pattern.locator("pattern circle").waitFor({ state: "attached" });
+  await page.getByRole("dialog").waitFor();
   await page.keyboard.press("Escape");
   assert.ok(await focused(settings));
 }
@@ -325,7 +320,16 @@ async function checkLayout(page, window) {
       toolbar.x + toolbar.width < zoom.x || toolbar.y + toolbar.height < zoom.y,
       `controls overlap at ${width}`,
     );
-    for (const name of [/^(工作区|Workspace)$/, /^(设置|Settings)$/]) {
+    await buttonFor(page, /^(设置|Settings)$/).click();
+    const dialog = await page.getByRole("dialog").boundingBox();
+    assert.ok(
+      dialog.x >= 0 &&
+        dialog.y >= 0 &&
+        Math.abs(dialog.x * 2 + dialog.width - width) < 2 &&
+        Math.abs(dialog.y * 2 + dialog.height - height) < 2,
+    );
+    await page.keyboard.press("Escape");
+    for (const name of [/^(工作区|Workspace)$/]) {
       await buttonFor(page, name).click();
       const popup = page.locator(".tool-popup");
       await popup.waitFor();
@@ -354,7 +358,193 @@ async function checkLayout(page, window) {
 }
 
 const profile = await mkdtemp(join(tmpdir(), "omniflow-smoke-"));
-try {
+async function checkSettings(page, version) {
+  const dialog = page.getByRole("dialog");
+  const choose = (name) =>
+    dialog.getByRole("button", { name, exact: true }).click();
+  const theme = (expected) =>
+    page.waitForFunction(
+      (value) => globalThis.document.documentElement.dataset.theme === value,
+      expected,
+    );
+  const content = await page.locator(".note-text").allTextContents();
+  const trigger = page.locator("header button").first();
+  await trigger.focus();
+  await page.keyboard.press("Control+,");
+  await choose("English");
+  assert.equal(await trigger.getAttribute("aria-label"), "Minimize");
+  assert.deepEqual(await page.locator(".note-text").allTextContents(), content);
+  await choose("About");
+  assert.ok((await dialog.innerText()).includes(version));
+  await choose("Appearance");
+  await choose("Light");
+  await theme("light");
+  await choose("System");
+  for (const colorScheme of ["dark", "light"]) {
+    await page.emulateMedia({ colorScheme });
+    await theme(colorScheme);
+  }
+  await choose("Dark");
+  await theme("dark");
+  await choose("Canvas");
+  await choose("Grid");
+  await dialog.getByRole("switch", { name: "Snap to grid" }).click();
+  await page
+    .locator(".react-flow__background pattern circle")
+    .waitFor({ state: "attached" });
+  await choose("Interaction");
+  await choose("Full");
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+  assert.ok(await focused(trigger));
+  await buttonFor(page, /^Zoom in$/).waitFor();
+  for (const name of ["Grid", "Dots", "Solid"]) {
+    await page.mouse.click(80, 100, { button: "right" });
+    await page.getByText(name, { exact: true }).click();
+    const background = page.locator(".react-flow__background");
+    if (name === "Solid") await background.waitFor({ state: "detached" });
+    else
+      await background
+        .locator(name === "Grid" ? "pattern path" : "pattern circle")
+        .waitFor({ state: "attached" });
+  }
+}
+async function checkRestart(page) {
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  const grid = page.locator(".react-flow__background pattern path");
+  await grid.waitFor({ state: "attached" });
+  const note = page.locator(".note");
+  await page.keyboard.press("Control+,");
+  await buttonFor(page, /^Interaction$/).click();
+  assert.equal(
+    await buttonFor(page, /^Full$/).getAttribute("aria-pressed"),
+    "true",
+  );
+  await buttonFor(page, /^Canvas$/).click();
+  assert.equal(
+    await page.getByRole("switch").getAttribute("aria-checked"),
+    "true",
+  );
+  await buttonFor(page, /^Close settings$/).click();
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  await waitForState(
+    () =>
+      note.evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        return (
+          Math.abs(box.x * 2 + box.width - globalThis.innerWidth) < 1 &&
+          Math.abs(box.y * 2 + box.height - globalThis.innerHeight) < 1
+        );
+      }),
+    "initial viewport not ready",
+  );
+  const start = await note.boundingBox();
+  await note.click({ button: "right" });
+  assert.equal(await page.locator(".background-menu").count(), 0);
+  await page.mouse.move(start.x + 60, start.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 94, start.y + 60, { steps: 10 });
+  await page.mouse.up();
+  await waitForState(async () => {
+    // At 100% the viewport center is world (0, 0). React Flow snaps the top-left corner.
+    const box = await note.boundingBox();
+    const x = box.x - start.x - start.width / 2;
+    const y = box.y - start.y - start.height / 2;
+    return (
+      Math.abs(box.x - start.x - 34) <= 11 &&
+      Math.abs(x % 22) < 1 &&
+      Math.abs(y % 22) < 1
+    );
+  }, "drag did not snap to 22 px grid");
+  await page.keyboard.press("Control+z");
+  await waitForState(
+    async () => Math.abs((await note.boundingBox()).x - start.x) < 1,
+    "undo snapped drag",
+  );
+  await page.mouse.click(80, 100);
+  async function select(full) {
+    const box = await note.boundingBox();
+    await page.mouse.move(box.x - 30, box.y - 30);
+    await page.mouse.down();
+    await page.mouse.move(
+      box.x + (full ? box.width + 10 : 6),
+      box.y + (full ? box.height + 10 : 6),
+      { steps: 12 },
+    );
+    await page.mouse.up();
+  }
+  const selected = page.locator(".react-flow__node.selected");
+  await select(false);
+  assert.equal(await selected.count(), 0);
+  await select(true);
+  await selected.waitFor();
+  await page.mouse.click(80, 100);
+  await page.keyboard.press("Control+,");
+  await buttonFor(page, /^Restore defaults$/).click();
+  await page.keyboard.press("Escape");
+  await buttonFor(page, /^放大$/).waitFor();
+  await grid.waitFor({ state: "attached" });
+  await select(false);
+  await selected.waitFor();
+  globalThis.console.log(
+    "P02/P09 preferences, restart, backgrounds, themes and selection passed",
+  );
+}
+async function checkReset(page) {
+  await page
+    .locator(".react-flow__background pattern circle")
+    .waitFor({ state: "attached" });
+  await page.keyboard.press("Control+,");
+  await buttonFor(page, /^外观$/).click();
+  assert.equal(
+    await buttonFor(page, /^跟随系统$/).getAttribute("aria-pressed"),
+    "true",
+  );
+  await buttonFor(page, /^操作$/).click();
+  assert.equal(
+    await buttonFor(page, /^部分框选$/).getAttribute("aria-pressed"),
+    "true",
+  );
+  await buttonFor(page, /^画布$/).click();
+  assert.equal(
+    await page.getByRole("switch").getAttribute("aria-checked"),
+    "false",
+  );
+  await buttonFor(page, /^关闭设置$/).click();
+  for (const invalid of [
+    "{",
+    JSON.stringify({
+      language: 42,
+      theme: "sepia",
+      background: [],
+      snap: "true",
+      selection: "invalid",
+    }),
+  ]) {
+    await page.evaluate(
+      (value) =>
+        globalThis.localStorage.setItem("omniflow.preferences.v1", value),
+      invalid,
+    );
+    await page.reload();
+    await buttonFor(page, /^设置$/).click();
+    await buttonFor(page, /^画布$/).click();
+    assert.equal(
+      await page.getByRole("switch").getAttribute("aria-checked"),
+      "false",
+    );
+    assert.equal(
+      await buttonFor(page, /^点阵$/).getAttribute("aria-pressed"),
+      "true",
+    );
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+  }
+  globalThis.console.log(
+    "P09 reset persisted and malformed preferences recovered",
+  );
+}
+async function run(phase) {
   const app = await electron.launch({
     executablePath: electronPath,
     args: [
@@ -372,11 +562,10 @@ try {
       .getByRole("heading", { name: "OmniFlow", exact: true })
       .waitFor({ state: "visible", timeout: 10000 });
     assert.equal(await page.title(), "OmniFlow");
-    if (env.SMOKE_LANG) {
-      const lang = await page.locator("html").getAttribute("lang");
-      assert.equal(lang, env.SMOKE_LANG.startsWith("zh") ? "zh-CN" : "en");
-      globalThis.console.log("Electron UI language", lang);
-    }
+    assert.equal(
+      await page.locator("html").getAttribute("lang"),
+      phase === "restart" ? "en" : "zh-CN",
+    );
     const window = await app.browserWindow(page);
     assert.ok(await window.evaluate((w) => w.isVisible()));
     assert.equal(
@@ -396,31 +585,42 @@ try {
       );
       await (expected ? restore : maximize).waitFor({ state: "visible" });
     };
-    await page.keyboard.press("Tab");
-    const minimize = button(/^(最小化|Minimize)$/);
-    assert.ok(await minimize.evaluate((el) => el.matches(":focus-visible")));
-    await minimize.click();
-    await waitForState(
-      () => window.evaluate((w) => w.isMinimized()),
-      "Expected minimized",
-    );
-    await window.evaluate((w) => w.restore());
-    await waitForState(
-      () => window.evaluate((w) => !w.isMinimized()),
-      "Expected visible after restore",
-    );
-    await maximize.click();
-    await checkMaximized(true);
-    await restore.click();
-    await checkMaximized(false);
-    await window.evaluate((w) => w.maximize());
-    await checkMaximized(true);
-    await window.evaluate((w) => w.unmaximize());
-    await checkMaximized(false);
-    await checkCanvas(page);
-    await checkWorkspace(page);
-    await checkTools(page);
-    await checkLayout(page, window);
+    if (phase === "reset") {
+      await checkReset(page);
+    } else if (phase === "restart") {
+      await checkRestart(page);
+    } else {
+      await page.keyboard.press("Tab");
+      const minimize = button(/^(最小化|Minimize)$/);
+      assert.ok(await minimize.evaluate((el) => el.matches(":focus-visible")));
+      await minimize.click();
+      await waitForState(
+        () => window.evaluate((w) => w.isMinimized()),
+        "Expected minimized",
+      );
+      await window.evaluate((w) => w.restore());
+      await waitForState(
+        () => window.evaluate((w) => !w.isMinimized()),
+        "Expected visible after restore",
+      );
+      await maximize.click();
+      await checkMaximized(true);
+      await restore.click();
+      await checkMaximized(false);
+      await window.evaluate((w) => w.maximize());
+      await checkMaximized(true);
+      await window.evaluate((w) => w.unmaximize());
+      await checkMaximized(false);
+      await checkCanvas(page);
+      await checkWorkspace(page);
+      await checkTools(page);
+      await checkLayout(page, window);
+      await window.evaluate((w) => w.setContentSize(800, 600));
+      await checkSettings(
+        page,
+        await app.evaluate(({ app }) => app.getVersion()),
+      );
+    }
     await button(/^(关闭|Close)$/).click();
     await waitForState(
       () => child.exitCode !== null,
@@ -431,6 +631,11 @@ try {
   }
   assert.equal(child.exitCode, 0);
   globalThis.console.log("OmniFlow visible, Electron exited with code 0");
+}
+try {
+  await run("initial");
+  await run("restart");
+  await run("reset");
 } finally {
   await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 }

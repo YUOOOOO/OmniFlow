@@ -1,0 +1,107 @@
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useState,
+  type ReactNode,
+} from "react";
+
+export const patterns = ["dots", "grid", "solid"] as const;
+export type Pattern = (typeof patterns)[number];
+export type Preferences = {
+  language: "zh-CN" | "en";
+  theme: "system" | "light" | "dark";
+  background: Pattern;
+  snap: boolean;
+  selection: "partial" | "full";
+};
+export const defaults: Preferences = {
+  language: "zh-CN",
+  theme: "system",
+  background: "dots",
+  snap: false,
+  selection: "partial",
+};
+const key = "omniflow.preferences.v1";
+function load(): Preferences {
+  try {
+    const data: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (!data || typeof data !== "object" || Array.isArray(data))
+      return defaults;
+    return {
+      language:
+        "language" in data && data.language === "en" ? "en" : defaults.language,
+      theme:
+        "theme" in data && (data.theme === "dark" || data.theme === "light")
+          ? data.theme
+          : defaults.theme,
+      background:
+        "background" in data &&
+        (data.background === "grid" || data.background === "solid")
+          ? data.background
+          : defaults.background,
+      snap: "snap" in data && data.snap === true,
+      selection:
+        "selection" in data && data.selection === "full"
+          ? "full"
+          : defaults.selection,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+type PreferenceState = {
+  preferences: Preferences;
+  zh: boolean;
+  update: (patch: Partial<Preferences>) => void;
+  saveFailed: boolean;
+};
+const Context = createContext<PreferenceState | null>(null);
+export function usePreferences() {
+  const value = useContext(Context);
+  if (!value) throw new Error("Missing preference provider");
+  return value;
+}
+export function PreferenceProvider({ children }: { children: ReactNode }) {
+  const [preferences, setPreferences] = useState(load);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const { language, theme } = preferences;
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    root.lang = language;
+    const system = matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => {
+      root.dataset.theme =
+        theme === "system" ? (system.matches ? "dark" : "light") : theme;
+    };
+    sync();
+    if (theme !== "system") return;
+    system.addEventListener("change", sync);
+    return () => system.removeEventListener("change", sync);
+  }, [language, theme]);
+  function update(patch: Partial<Preferences>) {
+    const next = { ...preferences, ...patch };
+    setPreferences(next);
+    try {
+      localStorage.setItem(key, JSON.stringify(next));
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
+  }
+  return (
+    <Context.Provider
+      value={{ preferences, zh: language === "zh-CN", update, saveFailed }}
+    >
+      {children}
+    </Context.Provider>
+  );
+}
+
+export function usePatternLabels() {
+  const { zh } = usePreferences();
+  return zh
+    ? { dots: "点阵", grid: "网格", solid: "纯色" }
+    : { dots: "Dots", grid: "Grid", solid: "Solid" };
+}

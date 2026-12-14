@@ -117,10 +117,6 @@
   left: -6px;
   width: 236px;
 }
-.settings-popup {
-  right: -6px;
-  width: 180px;
-}
 .tool-popup strong {
   display: block;
   padding: 5px 9px 8px;
@@ -191,19 +187,5 @@
   }
   .tool-popup button {
     height: 24px;
-  }
-  .settings-popup {
-    display: flex;
-    width: 224px;
-  }
-  .settings-popup strong,
-  .settings-popup svg {
-    display: none;
-  }
-  .settings-popup button {
-    flex: 1;
-    padding: 0;
-    justify-content: center;
-    gap: 4px;
   }
 }

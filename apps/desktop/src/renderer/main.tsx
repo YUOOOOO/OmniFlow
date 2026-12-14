@@ -10,16 +10,18 @@ declare global {
   }
 }
 
-const chinese = navigator.language.startsWith("zh");
-document.documentElement.lang = chinese ? "zh-CN" : "en";
-const labels = chinese
-  ? { minimize: "最小化", maximize: "最大化", restore: "还原", close: "关闭" }
-  : {
-      minimize: "Minimize",
-      maximize: "Maximize",
-      restore: "Restore",
-      close: "Close",
-    };
+import { PreferenceProvider, usePreferences } from "./preferences";
+
+function useWindowLabels() {
+  return usePreferences().zh
+    ? { minimize: "最小化", maximize: "最大化", restore: "还原", close: "关闭" }
+    : {
+        minimize: "Minimize",
+        maximize: "Maximize",
+        restore: "Restore",
+        close: "Close",
+      };
+}
 const paths = {
   minimize: "M3 8.5h10",
   maximize: "M3.5 3.5h9v9h-9z",
@@ -28,6 +30,7 @@ const paths = {
 };
 
 function WindowHeader() {
+  const labels = useWindowLabels();
   const [maximized, setMaximized] = useState(false);
   const controls = window.windowControls;
   useEffect(() => controls.onMaximized(setMaximized), [controls]);
@@ -67,9 +70,9 @@ function WindowHeader() {
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing application root");
 createRoot(root).render(
-  <>
+  <PreferenceProvider>
     <WindowHeader />
     <Canvas />
     <h1>OmniFlow</h1>
-  </>,
+  </PreferenceProvider>,
 );
