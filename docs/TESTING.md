@@ -1,6 +1,6 @@
 # 测试与验收计划
 
-状态为待执行。项目还没有测试工程。建议用 Vitest 验证纯逻辑与临时 SQLite 库，用 Playwright 驱动真实 Electron 窗口。原生窗口、触控板、输入法和高分屏补充手测。
+工程检查按顺序执行 `pnpm format:check`、`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 和 `pnpm smoke`。无全局 pnpm 时用 `npx --yes pnpm@10.28.2` 替代。启动测试会自动关闭独立窗口。下方产品用例仍待执行。建议用 Vitest 验证纯逻辑与临时 SQLite 库，用 Playwright 驱动真实 Electron 窗口。原生窗口、触控板、输入法和高分屏补充手测。
 
 ## 环境和数据
 

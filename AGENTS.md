@@ -1,6 +1,6 @@
 # OmniFlow 开发与协作规范
 
-先从 [产品需求](docs/PRD.md) 找到需求编号，再看 [职责边界](docs/ARCHITECTURE.md) 和 [测试计划](docs/TESTING.md)。当前处于设计阶段。以下是开发时采用的工作约定，工具链待初始化。
+先从 [产品需求](docs/PRD.md) 找到需求编号，再看 [职责边界](docs/ARCHITECTURE.md) 和 [测试计划](docs/TESTING.md)。桌面工程已初始化，运行方式见 [README](README.md)。
 
 ## 跨 Agent 交接（强制）
 
