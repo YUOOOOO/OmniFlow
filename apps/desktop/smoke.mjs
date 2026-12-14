@@ -35,6 +35,12 @@ async function checkCanvas(page) {
     await page.mouse.move(x + dx, y + dy, { steps: 12 });
     await page.mouse.up({ button });
   };
+  const corner = await note.boundingBox();
+  const selected = page.locator(".react-flow__node.selected");
+  await drag("left", corner.x - 30, corner.y - 30, 36, 36);
+  await waitForState(() => selected.isVisible(), "partial selection failed");
+  await drag("left", corner.x - 30, corner.y - 30, 24, 24);
+  await waitForState(() => selected.count().then((n) => n === 0), "near miss");
   const start = await center();
   for (const button of ["right", "middle"]) {
     const before = await center();

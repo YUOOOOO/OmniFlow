@@ -5,6 +5,7 @@ import {
   Panel,
   ReactFlow,
   ReactFlowProvider,
+  SelectionMode,
   useReactFlow,
   useViewport,
   type Node,
@@ -218,6 +219,7 @@ function CanvasView() {
       }}
       nodeDragThreshold={0}
       selectionOnDrag={tool === "select"}
+      selectionMode={SelectionMode.Partial}
       nodesDraggable={tool === "select"}
       elementsSelectable={tool !== "hand"}
       panOnDrag={tool === "hand" ? [0, 1, 2] : [1, 2]}
