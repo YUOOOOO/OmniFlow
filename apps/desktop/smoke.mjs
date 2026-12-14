@@ -290,7 +290,73 @@ async function checkTools(page) {
   assert.ok(await focused(settings));
 }
 
+async function checkSettingsDrag(page, window) {
+  await window.evaluate((w) => w.setContentSize(1000, 700));
+  await page.waitForFunction(
+    () => globalThis.innerWidth === 1000 && globalThis.innerHeight === 700,
+  );
+  const panel = page.getByRole("dialog");
+  const trigger = buttonFor(page, /^设置$/);
+  const bounds = await window.evaluate((w) => w.getBounds());
+  await trigger.click();
+  const start = await panel.boundingBox();
+  const top = await panel.locator(".settings-top").boundingBox();
+  const x = Math.floor(top.x + top.width / 2);
+  const y = Math.floor(top.y + top.height / 2);
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 80, y + 40);
+  await page.mouse.up();
+  const end = await panel.boundingBox();
+  assert.ok(
+    Math.abs(end.x - start.x - 80) <= 1 && Math.abs(end.y - start.y - 40) <= 1,
+    `settings drag expected (+80,+40), from (${start.x},${start.y}) to (${end.x},${end.y})`,
+  );
+  await page.mouse.move(x, y);
+  assert.deepEqual(
+    await panel.boundingBox(),
+    end,
+    "drag continued after release",
+  );
+  const header = panel.locator(".settings-top");
+  for (const [target, button] of [
+    [header, "right"],
+    [header, "middle"],
+    [header.locator("button svg"), "left"],
+    [panel.locator("nav button").first(), "left"],
+    [buttonFor(panel, /^English$/), "left"],
+    [panel.locator(".settings-foot button"), "left"],
+  ]) {
+    await target.hover();
+    await page.mouse.down({ button });
+    await page.mouse.move(x, y);
+    await page.mouse.up({ button });
+    assert.deepEqual(
+      await panel.boundingBox(),
+      end,
+      `unexpected drag from ${target}`,
+    );
+  }
+  await header.hover();
+  await page.mouse.down();
+  await page.mouse.move(1, 1);
+  await page.mouse.up();
+  assert.deepEqual(await panel.boundingBox(), { ...start, x: 0, y: 0 });
+  assert.deepEqual(await window.evaluate((w) => w.getBounds()), bounds);
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "hidden" });
+  assert.ok(await focused(trigger));
+  await page.keyboard.press("Control+,");
+  assert.deepEqual(await panel.boundingBox(), start);
+  await page.keyboard.press("Escape");
+  await panel.waitFor({ state: "hidden" });
+  globalThis.console.log(
+    `T16 settings (${start.x},${start.y}) → (${end.x},${end.y}), controls, top-left clamp and Esc passed`,
+  );
+}
+
 async function checkLayout(page, window) {
+  await checkSettingsDrag(page, window);
   for (const [width, height] of [
     [800, 600],
     [751, 400],
@@ -328,6 +394,46 @@ async function checkLayout(page, window) {
         Math.abs(dialog.x * 2 + dialog.width - width) < 2 &&
         Math.abs(dialog.y * 2 + dialog.height - height) < 2,
     );
+    if (width === 800) {
+      const panel = page.getByRole("dialog");
+      const title = await page.locator("#settings-title").boundingBox();
+      const x = title.x + 10;
+      const y = title.y + 10;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 40, y + 50);
+      assert.deepEqual(await panel.boundingBox(), {
+        ...dialog,
+        x: dialog.x + 40,
+        y: dialog.y + 50,
+      });
+      await page.mouse.move(width - 1, height - 1);
+      await page.mouse.up();
+      const edge = await panel.boundingBox();
+      assert.equal(edge.x + edge.width, width);
+      assert.equal(edge.y + edge.height, height);
+      await window.evaluate((w) => w.setContentSize(320, 200));
+      await page.waitForFunction(() => globalThis.innerWidth === 320);
+      const small = await panel.boundingBox();
+      assert.ok(small.x >= 0 && small.x + small.width <= 320);
+      assert.ok(small.y >= 0 && small.y + small.height <= 200);
+      await buttonFor(panel, /^画布$/).click();
+      const snap = panel.getByRole("switch");
+      await snap.click();
+      assert.equal(await snap.getAttribute("aria-checked"), "true");
+      await buttonFor(panel, /^恢复默认值$/).click();
+      assert.equal(await snap.getAttribute("aria-checked"), "false");
+      assert.deepEqual(await panel.boundingBox(), small);
+      globalThis.console.log(
+        `T16 bottom-right (${edge.x},${edge.y}), resized (${small.x},${small.y}) ${small.width}×${small.height}, switch and reset passed`,
+      );
+      await page.locator(".settings-top button").click();
+      await panel.waitFor({ state: "hidden" });
+      await window.evaluate((w) => w.setContentSize(800, 600));
+      await page.waitForFunction(() => globalThis.innerWidth === 800);
+      await buttonFor(page, /^(设置|Settings)$/).click();
+      assert.deepEqual(await panel.boundingBox(), dialog);
+    }
     await page.keyboard.press("Escape");
     for (const name of [/^(工作区|Workspace)$/]) {
       await buttonFor(page, name).click();

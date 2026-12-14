@@ -195,6 +195,7 @@ export function Settings({ onClose }: { onClose: () => void }) {
   const { zh, update, saveFailed } = usePreferences();
   const [category, setCategory] = useState<Category>("general");
   const ref = useRef<HTMLDialogElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const labels = zh
     ? {
         general: "常规",
@@ -220,14 +221,43 @@ export function Settings({ onClose }: { onClose: () => void }) {
       ref={ref}
       className="settings-dialog"
       aria-labelledby="settings-title"
-      onClose={onClose}
+      onCancel={onClose}
       onKeyDown={(event) => event.stopPropagation()}
     >
-      <div className="settings-top">
+      <div
+        className="settings-top"
+        onPointerDown={(event) => {
+          if (
+            event.button !== 0 ||
+            !event.isPrimary ||
+            drag.current ||
+            (event.target !== event.currentTarget &&
+              !(event.target instanceof HTMLHeadingElement))
+          )
+            return;
+          const rect = ref.current!.getBoundingClientRect();
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = {
+            id: event.pointerId,
+            x: event.clientX - rect.left,
+            y: event.clientY - rect.top,
+          };
+        }}
+        onPointerMove={(event) => {
+          const start = drag.current;
+          if (start?.id !== event.pointerId) return;
+          const style = ref.current!.style;
+          style.setProperty("--panel-x", `${event.clientX - start.x}px`);
+          style.setProperty("--panel-y", `${event.clientY - start.y}px`);
+        }}
+        onLostPointerCapture={(event) => {
+          if (drag.current?.id === event.pointerId) drag.current = null;
+        }}
+      >
         <h2 id="settings-title">{zh ? "系统设置" : "Settings"}</h2>
         <button
           aria-label={zh ? "关闭设置" : "Close settings"}
-          onClick={() => ref.current?.close()}
+          onClick={onClose}
         >
           <svg
             width="16"

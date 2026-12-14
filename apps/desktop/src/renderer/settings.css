@@ -23,13 +23,19 @@
   justify-content: start;
 }
 .settings-dialog {
+  --panel-x: calc(50vw - 50%);
+  --panel-y: calc(50vh - 50%);
   box-sizing: border-box;
   width: min(660px, 100vw - 24px);
   height: min(394px, 100vh - 24px);
   max-width: none;
   max-height: none;
   padding: 0;
-  margin: auto;
+  margin: 0;
+  position: fixed;
+  inset: 0 auto auto 0;
+  translate: clamp(0px, var(--panel-x), 100vw - 100%)
+    clamp(0px, var(--panel-y), 100vh - 100%);
   border: 1px solid var(--dot);
   border-radius: 18px;
   background: var(--card);
@@ -61,6 +67,9 @@ body:has(.settings-dialog[open]) header {
   align-items: center;
 }
 .settings-top {
+  cursor: move;
+  touch-action: none;
+  user-select: none;
   border-bottom: 1px solid var(--dot);
 }
 .settings-dialog h2,
