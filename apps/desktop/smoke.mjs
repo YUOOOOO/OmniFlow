@@ -84,6 +84,8 @@ async function checkCanvas(page) {
     async () => (await text.innerText()) === original,
     "extra drag history",
   );
+  await drag("left", p.x, p.y, 90, 50);
+  await waitForState(() => at(p.x + 90, p.y + 50), "move before reset");
   await reset.click();
   await waitForState(
     async () =>

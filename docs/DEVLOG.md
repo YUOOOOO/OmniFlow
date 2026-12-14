@@ -31,3 +31,7 @@ Alma 与开发成员在 feat/frameless-window 修改 apps/desktop 主进程、pr
 ## 2026-12-15 · P03/P04 基础验证
 
 Alma 与开发成员在 feat/canvas-basics 接入 React Flow，apps/desktop 提供视图，packages/core 管理内存历史。格式、Lint、类型、9 项单测、构建和三轮窗口测试通过。待用户体验平移、缩放、实体输入法和撤销。仅一个示例节点，不持久化。
+
+## 2026-12-15 · P03 复位修复
+
+Alma 修改 Canvas.tsx 和 smoke.mjs。10% 下拖远节点后直接复位，旧版未能居中，改为按内容边界居中并固定 100%。回归、9 项单测、构建与静态检查通过。待用户复验，当前只验证单节点。

@@ -88,7 +88,7 @@ function ZoomPanel() {
       <button
         title={labels.reset}
         aria-label={labels.reset}
-        onClick={() => void flow.setCenter(0, 0, { zoom: 1 })}
+        onClick={() => void flow.fitView({ minZoom: 1, maxZoom: 1 })}
       >
         {Math.round(zoom * 100)}%
       </button>
