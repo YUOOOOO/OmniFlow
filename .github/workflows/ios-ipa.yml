@@ -21,7 +21,7 @@ jobs:
           command -v xcodegen || brew install xcodegen
           test -s Cate/Core/Web/core.js
           xcodegen generate
-          xcodebuild -quiet -project Cate.xcodeproj -scheme Cate -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build
+          xcodebuild -quiet -project Cate.xcodeproj -scheme Cate -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile build
           mkdir Payload
           cp -R "$RUNNER_TEMP/Derived/Build/Products/Release-iphoneos/Cate.app" Payload/OmniFlow.app
           app=Payload/OmniFlow.app
