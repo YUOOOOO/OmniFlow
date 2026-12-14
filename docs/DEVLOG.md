@@ -23,3 +23,7 @@ Alma 与开发成员在 feat/project-init 建立 pnpm 工作区、apps/desktop�
 ## 2026-12-15 · P02 · 无边框窗口
 
 Alma 与开发成员在 feat/frameless-window 修改 apps/desktop 主进程、preload、渲染界面与测试配置。顶部由系统接管拖动，按钮通过专用接口控制所属窗口。格式、Lint、类型、6 项单测与构建通过，Playwright 两次验证最小化、最大化、还原及关闭。原生拖动、双击与边缘缩放待用户体验验收，未合入 develop。
+
+## 2026-12-15 · P02 窗口验收
+
+用户确认 2084338 通过。Alma 已将该版本快进合入 develop，核对代码与验收版本一致，仅更新开发日志与进度表。下一项为 P03、P04 画布技术验证。
