@@ -1,35 +1,95 @@
 export type Point = Readonly<{ x: number; y: number }>;
 export type TextNode = Readonly<{ id: string; position: Point; text: string }>;
+export type TextCanvas = Readonly<{
+  id: string;
+  name: string;
+  nodes: readonly TextNode[];
+}>;
 export type TextHistory = Readonly<{
-  current: TextNode;
-  past: readonly TextNode[];
+  current: TextCanvas;
+  past: readonly TextCanvas[];
+  future: readonly TextCanvas[];
 }>;
 export type TextCommand =
-  | { type: "move"; position: Point }
-  | { type: "edit"; text: string }
-  | { type: "undo" };
+  | { type: "add"; node: TextNode }
+  | { type: "move"; positions: ReadonlyMap<string, Point> }
+  | { type: "edit"; id: string; text: string }
+  | { type: "rename"; name: string }
+  | { type: "undo" | "redo" };
+
+function validatePosition(position: Point) {
+  if (!Number.isFinite(position.x) || !Number.isFinite(position.y))
+    throw new RangeError("Expected finite position");
+}
 
 export function applyTextCommand(
   history: TextHistory,
   command: TextCommand,
 ): TextHistory {
-  const { current, past } = history;
-  if (command.type === "undo") {
-    const previous = past.at(-1);
-    return previous ? { current: previous, past: past.slice(0, -1) } : history;
+  const { current, past, future } = history;
+  let next: TextCanvas;
+  switch (command.type) {
+    case "undo": {
+      const previous = past.at(-1);
+      return previous
+        ? {
+            current: previous,
+            past: past.slice(0, -1),
+            future: [...future, current],
+          }
+        : history;
+    }
+    case "redo": {
+      const following = future.at(-1);
+      return following
+        ? {
+            current: following,
+            past: [...past, current],
+            future: future.slice(0, -1),
+          }
+        : history;
+    }
+    case "rename": {
+      const name = command.name.trim();
+      if (!name || name === current.name) return history;
+      next = { ...current, name };
+      break;
+    }
+    case "add": {
+      const { node } = command;
+      validatePosition(node.position);
+      if (!node.id.trim() || current.nodes.some((item) => item.id === node.id))
+        throw new RangeError("Expected unique node ID");
+      next = { ...current, nodes: [...current.nodes, node] };
+      break;
+    }
+    case "move":
+    case "edit": {
+      let matched = 0;
+      const nodes = current.nodes.map((node) => {
+        if (command.type === "edit") {
+          if (node.id !== command.id) return node;
+          matched++;
+          return command.text === node.text
+            ? node
+            : { ...node, text: command.text };
+        }
+        const position = command.positions.get(node.id);
+        if (!position) return node;
+        matched++;
+        validatePosition(position);
+        return position.x === node.position.x && position.y === node.position.y
+          ? node
+          : { ...node, position };
+      });
+      if (matched !== (command.type === "edit" ? 1 : command.positions.size))
+        throw new RangeError("Unknown node ID");
+      if (nodes.every((node, i) => node === current.nodes[i])) return history;
+      next = { ...current, nodes };
+      break;
+    }
   }
-  const position =
-    command.type === "move" ? command.position : current.position;
-  const text = command.type === "edit" ? command.text : current.text;
-  if (!Number.isFinite(position.x) || !Number.isFinite(position.y))
-    throw new RangeError("Expected finite position");
-  if (
-    position.x === current.position.x &&
-    position.y === current.position.y &&
-    text === current.text
-  )
-    return history;
-  return { current: { ...current, position, text }, past: [...past, current] };
+  return { current: next, past: [...past, current], future: [] };
 }
 
 export type Viewport = Point & Readonly<{ zoom: number }>;

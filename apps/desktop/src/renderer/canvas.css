@@ -24,6 +24,13 @@ h1::before {
   width: 280px;
   padding: 22px 24px 16px;
 }
+.mode-hand .react-flow__node,
+.mode-hand .react-flow__nodesselection {
+  pointer-events: none !important;
+}
+.mode-text .react-flow__pane {
+  cursor: crosshair;
+}
 .note:hover,
 .selected .note,
 .note:focus-within {

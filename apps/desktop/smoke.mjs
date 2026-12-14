@@ -97,11 +97,265 @@ async function checkCanvas(page) {
   );
 }
 
+const focused = (locator) => locator.evaluate((el) => el.matches(":focus"));
+const buttonFor = (page, name) => page.getByRole("button", { name });
+
+async function checkWorkspace(page) {
+  const trigger = buttonFor(page, /^(工作区|Workspace)$/);
+  const menu = page.locator(".workspace-popup");
+  const title = page.locator("button.canvas-name");
+  const original = await title.innerText();
+  const started = Date.now();
+  await trigger.hover();
+  await menu.waitFor();
+  assert.ok(Date.now() - started >= 200, "workspace opened too early");
+  const current = menu.locator('[aria-current="page"]');
+  await current.hover();
+  await assert.rejects(menu.waitFor({ state: "hidden", timeout: 250 }), {
+    name: "TimeoutError",
+  });
+  assert.equal(await current.innerText(), original);
+  await trigger.click();
+  await page.mouse.move(80, 120);
+  await assert.rejects(menu.waitFor({ state: "hidden", timeout: 350 }), {
+    name: "TimeoutError",
+  });
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "hidden" });
+  assert.ok(await focused(trigger));
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  assert.ok(await focused(current));
+  await page.mouse.click(80, 120);
+  await menu.waitFor({ state: "hidden" });
+  assert.ok(await focused(trigger));
+
+  const note = await page.locator(".note").boundingBox();
+  const icon = await trigger.boundingBox();
+  await page.mouse.move(note.x + 40, note.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(icon.x + 12, icon.y + 12, { steps: 12 });
+  await assert.rejects(menu.waitFor({ timeout: 400 }), {
+    name: "TimeoutError",
+  });
+  await page.mouse.up();
+  await page.mouse.move(80, 120);
+  await page.keyboard.press("Control+z");
+  await buttonFor(page, /^(复位视图|Reset view)$/).click();
+
+  const longName = "中文画布 · A very long canvas name with a full tooltip";
+  await title.dblclick();
+  const input = page.getByRole("textbox", {
+    name: /^(重命名画布|Rename canvas)$/,
+  });
+  await input.fill(longName);
+  await page.keyboard.press("Enter");
+  assert.equal(await title.getAttribute("title"), longName);
+  assert.ok(
+    await title.evaluate(
+      (el) =>
+        el.scrollWidth > el.clientWidth &&
+        globalThis.getComputedStyle(el).textOverflow === "ellipsis",
+    ),
+  );
+  await title.dblclick();
+  await input.fill("cancel");
+  await page.keyboard.press("Escape");
+  assert.equal(await title.innerText(), longName);
+  await buttonFor(page, /^(撤销|Undo)$/).click();
+  assert.equal(await title.innerText(), original);
+  await buttonFor(page, /^(重做|Redo)$/).click();
+  await trigger.click();
+  assert.equal(await current.innerText(), longName);
+  await current.click();
+  await menu.waitFor({ state: "hidden" });
+}
+
+async function checkTools(page) {
+  const button = (name) => buttonFor(page, name);
+  const reset = button(/^(复位视图|Reset view)$/);
+  const notes = page.locator(".note");
+  const first = notes.first();
+  const start = await first.boundingBox();
+  await button(/^(抓手|Hand)$/).click();
+  await page.mouse.move(100, 110);
+  await page.mouse.down();
+  await page.mouse.move(160, 160, { steps: 10 });
+  await page.mouse.up();
+  await waitForState(
+    async () => Math.abs((await first.boundingBox()).x - start.x - 60) < 1,
+    "hand pan failed",
+  );
+  await button(/^(选择|Select)$/).click();
+  await first.click();
+  await page.locator(".react-flow__node.selected").waitFor();
+  await reset.click();
+  await button(/^(缩小|Zoom out)$/).click();
+  await waitForState(
+    async () => (await reset.innerText()) !== "100%",
+    "zoom out failed",
+  );
+  await button(/^(文本|Text)$/).click();
+  await page.mouse.click(start.x + start.width / 2, start.y + start.height / 2);
+  assert.equal(
+    await notes.count(),
+    1,
+    "text tool created a node on another node",
+  );
+  await page.mouse.click(185, 140);
+  const editor = page.getByRole("textbox");
+  await editor.waitFor();
+  assert.ok(await focused(editor));
+  const created = notes.nth(1);
+  const box = await created.boundingBox();
+  assert.ok(
+    Math.abs(box.x + box.width / 2 - 185) < 1 &&
+      Math.abs(box.y + box.height / 2 - 140) < 1,
+    "new node misses pointer",
+  );
+  await page.keyboard.insertText("第二个想法");
+  await page.keyboard.press("Control+Enter");
+  assert.equal(await created.locator(".note-text").innerText(), "第二个想法");
+  assert.equal(
+    await button(/^(选择|Select)$/).getAttribute("aria-pressed"),
+    "true",
+  );
+  await reset.click();
+  await waitForState(async () => {
+    const b = await created.boundingBox();
+    return (
+      (await reset.innerText()) === "100%" &&
+      Math.abs(b.x - start.x) < 1 &&
+      Math.abs(b.y - start.y) < 1
+    );
+  }, "reset did not center selected note");
+  const undo = button(/^(撤销|Undo)$/);
+  await undo.click();
+  assert.equal(await created.locator(".note-text").innerText(), "");
+  await undo.click();
+  await created.waitFor({ state: "detached" });
+  await page.keyboard.press("Control+Shift+z");
+  await created.waitFor();
+  await page.keyboard.press("Control+y");
+  await page.getByText("第二个想法", { exact: true }).waitFor();
+
+  await page.mouse.click(80, 120);
+  await reset.click();
+  await waitForState(async () => {
+    const a = await first.boundingBox();
+    const b = await created.boundingBox();
+    return (
+      Math.abs((a.x + b.x) / 2 - start.x) < 1 &&
+      Math.abs((a.y + b.y) / 2 - start.y) < 1
+    );
+  }, "reset without selection did not center all notes");
+  await page.mouse.move(55, 90);
+  await page.mouse.down();
+  await page.mouse.move(745, 510, { steps: 12 });
+  await page.mouse.up();
+  await waitForState(
+    async () =>
+      (await page.locator(".react-flow__node.selected").count()) === 2,
+    "box selection failed",
+  );
+  const before = await Promise.all([
+    first.boundingBox(),
+    created.boundingBox(),
+  ]);
+  const bothMoved = async (offset) => {
+    const after = await Promise.all([
+      first.boundingBox(),
+      created.boundingBox(),
+    ]);
+    return after.every((b, i) => Math.abs(b.x - before[i].x - offset) < 1);
+  };
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.mouse.move(435, 300, { steps: 10 });
+  await page.mouse.up();
+  await waitForState(() => bothMoved(35), "group drag failed");
+  await undo.click();
+  await waitForState(() => bothMoved(0), "group drag was not one undo");
+  const settings = button(/^(设置|Settings)$/);
+  await settings.click();
+  const pattern = page.locator(".react-flow__background");
+  await button(/^(网格|Grid)$/).click();
+  await pattern.locator("pattern path").waitFor({ state: "attached" });
+  await button(/^(纯色|Solid)$/).click();
+  await pattern.waitFor({ state: "detached" });
+  await button(/^(点阵|Dots)$/).click();
+  await pattern.locator("pattern circle").waitFor({ state: "attached" });
+  await page.keyboard.press("Escape");
+  assert.ok(await focused(settings));
+}
+
+async function checkLayout(page, window) {
+  for (const [width, height] of [
+    [800, 600],
+    [751, 400],
+    [480, 320],
+    [320, 200],
+  ]) {
+    await window.evaluate(
+      (w, size) => w.setContentSize(...size),
+      [width, height],
+    );
+    await page.waitForFunction(
+      ([x, y]) => globalThis.innerWidth === x && globalThis.innerHeight === y,
+      [width, height],
+    );
+    const toolbar = await page.locator(".canvas-toolbar").boundingBox();
+    const zoom = await page.locator(".zoom-panel").boundingBox();
+    assert.ok(
+      Math.abs(toolbar.x + toolbar.width / 2 - width / 2) < 1,
+      `toolbar off-center at ${width}`,
+    );
+    assert.ok(
+      toolbar.x >= 0 &&
+        zoom.x + zoom.width <= width &&
+        zoom.y + zoom.height <= height,
+    );
+    assert.ok(
+      toolbar.x + toolbar.width < zoom.x || toolbar.y + toolbar.height < zoom.y,
+      `controls overlap at ${width}`,
+    );
+    for (const name of [/^(工作区|Workspace)$/, /^(设置|Settings)$/]) {
+      await buttonFor(page, name).click();
+      const popup = page.locator(".tool-popup");
+      await popup.waitFor();
+      const box = await popup.boundingBox();
+      assert.ok(
+        box.x >= 0 &&
+          box.y >= 34 &&
+          box.x + box.width <= width &&
+          box.y + box.height <= toolbar.y,
+        `popup clipped at ${width}`,
+      );
+      assert.ok(
+        await popup.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.scrollHeight <= el.clientHeight,
+        ),
+        `menu overflow at ${width}`,
+      );
+      await page.keyboard.press("Escape");
+    }
+  }
+  globalThis.console.log(
+    "P02 workspace, toolbar, history, selected reset and 800–320px layouts passed",
+  );
+}
+
 const profile = await mkdtemp(join(tmpdir(), "omniflow-smoke-"));
 try {
   const app = await electron.launch({
     executablePath: electronPath,
-    args: [".", "--user-data-dir=" + profile],
+    args: [
+      ".",
+      "--user-data-dir=" + profile,
+      ...(env.SMOKE_LANG ? ["--lang=" + env.SMOKE_LANG] : []),
+    ],
     env: { ...env, ELECTRON_RENDERER_URL: "" },
     timeout: 20000,
   });
@@ -112,6 +366,11 @@ try {
       .getByRole("heading", { name: "OmniFlow", exact: true })
       .waitFor({ state: "visible", timeout: 10000 });
     assert.equal(await page.title(), "OmniFlow");
+    if (env.SMOKE_LANG) {
+      const lang = await page.locator("html").getAttribute("lang");
+      assert.equal(lang, env.SMOKE_LANG.startsWith("zh") ? "zh-CN" : "en");
+      globalThis.console.log("Electron UI language", lang);
+    }
     const window = await app.browserWindow(page);
     assert.ok(await window.evaluate((w) => w.isVisible()));
     assert.equal(
@@ -153,6 +412,9 @@ try {
     await window.evaluate((w) => w.unmaximize());
     await checkMaximized(false);
     await checkCanvas(page);
+    await checkWorkspace(page);
+    await checkTools(page);
+    await checkLayout(page, window);
     await button(/^(关闭|Close)$/).click();
     await waitForState(
       () => child.exitCode !== null,
