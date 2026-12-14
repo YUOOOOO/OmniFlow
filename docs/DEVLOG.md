@@ -19,3 +19,7 @@ Alma 初始化 main 分支，将 12 份项目文档与 .gitignore 纳入版本�
 ## 2026-12-14 · INIT-001 · 工程初始化
 
 Alma 与开发成员在 feat/project-init 建立 pnpm 工作区、apps/desktop、packages/core 和独立测试。Windows Node 24.23.0 下冻结安装、格式、静态检查、类型检查、6 项单测和生产构建通过。Playwright 三次确认真实窗口标题可见并正常退出。当前无原生桥接，构建提示缺少 preload。未测安装包与跨平台。下项 P02 接入窗口控制并交用户验收。
+
+## 2026-12-15 · P02 · 无边框窗口
+
+Alma 与开发成员在 feat/frameless-window 修改 apps/desktop 主进程、preload、渲染界面与测试配置。顶部由系统接管拖动，按钮通过专用接口控制所属窗口。格式、Lint、类型、6 项单测与构建通过，Playwright 两次验证最小化、最大化、还原及关闭。原生拖动、双击与边缘缩放待用户体验验收，未合入 develop。

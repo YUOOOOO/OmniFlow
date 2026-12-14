@@ -5,12 +5,41 @@ async function start() {
   await app.whenReady();
   const window = new BrowserWindow({
     title: "OmniFlow",
+    frame: false,
+    resizable: true,
+    minWidth: 320,
+    minHeight: 200,
     webPreferences: {
+      preload: join(__dirname, "../preload/index.js"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
     },
   });
+  const contents = window.webContents;
+  contents.setWindowOpenHandler(() => ({ action: "deny" }));
+  contents.on("will-navigate", (event) => event.preventDefault());
+  const publishState = () =>
+    contents.send("window:maximized", window.isMaximized());
+  window.on("maximize", publishState);
+  window.on("unmaximize", publishState);
+  window.on("restore", publishState);
+  contents.ipc.on(
+    "window:control",
+    (event, action: unknown, ...extra: unknown[]) => {
+      if (event.senderFrame !== contents.mainFrame || extra.length) return;
+      switch (action) {
+        case "sync":
+          return publishState();
+        case "minimize":
+          return window.minimize();
+        case "toggle":
+          return window.isMaximized() ? window.unmaximize() : window.maximize();
+        case "close":
+          return window.close();
+      }
+    },
+  );
   const devUrl = process.env.ELECTRON_RENDERER_URL;
   if (!app.isPackaged && devUrl) await window.loadURL(devUrl);
   else await window.loadFile(join(__dirname, "../renderer/index.html"));
