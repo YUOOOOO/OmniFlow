@@ -62,3 +62,11 @@ Alma 与开发成员在 apps/desktop 增加五类全局偏好与当前画布背�
 - Developer 在 smoke.mjs 增加标题文字拖动用例，旧版 800×600 实测 (70,103) 未移到 (110,153)。Settings.tsx 捕获主指针，settings.css 按面板实际尺寸限制位移。同步 DESIGN、TESTING、CHANGELOG、PROGRESS。
 - Developer 复验并行改动时遇到 Esc 后立即重开超时，测试改为等待卸载。Node 24.23.0 下格式、lint、类型、11 项单测、构建和三轮 Electron 启动通过。未手测触屏。按要求未提交，待用户复验。回退时只撤销 T16 对应差异。
 - Alma 复审后核对 Esc 与关闭按钮同步关闭，复跑格式、lint、类型、11 项单测、构建及三轮 Electron 窗口测试均通过，含 Esc 后通过 Ctrl+, 重开居中。由 Alma 推送功能分支并启动体验版，用户验收后再合并。
+- Codex 在并行实现上限制起拖目标为标题栏本身或标题文字。Esc 与关闭按钮直接通知父组件卸载，避免等待异步 close 事件。`apps/desktop/smoke.mjs` 验证标题栏空白位移、松手、控件避让、原生窗口不动和立即重开，补测缩窗后的开关和重置。
+- 绿测实测 (170,153) → (250,193)，左上限位 (0,0)，800×600 右下限位 (140,206)，缩到 320×200 后面板位于 (8,8)，尺寸 312×192。另用 Playwright 临时英文窗口检查小窗截图、开关和关闭，拖动后 Esc 与按钮关闭各 8 次，立即 Ctrl+, 重开均居中，退出码 0。
+- 本会话执行 `npx --yes pnpm@10.28.2 install --frozen-lockfile --offline`，同前缀依次执行 `format:check`、`lint`、`typecheck`、`test`（11/11）、`build`、`smoke`（三次正常退出），最终均通过。`git diff --check 8c41bc1` 通过。仅运行临时实例，已清理测试配置、旧版副本及截图。未测实体触屏、跨平台和安装包。
+- 复核时 HEAD 与本地远端跟踪引用均指向并行提交 88ad886。本会话未提交、推送或启动常驻版。DESIGN、TESTING、CHANGELOG、PROGRESS、DEVLOG 有本地补记，原有 DEVELOPMENT-GUIDE.md 指纹不变。下一步由用户复审。若需回退，仅反向应用 88ad886 的 T16 变更并核对上述补记，保留其他工作。
+
+## 2026-12-15 · P02/P03/P09 验收通过
+
+用户确认 88ad886 的工具栏、部分框选、设置与弹窗拖动通过。Alma 核对仅有文档补记，沿用上述测试结果，快进合入 develop。下一项在独立分支开发自定义快捷键。
