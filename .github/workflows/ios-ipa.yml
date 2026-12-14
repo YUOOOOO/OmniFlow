@@ -1,0 +1,41 @@
+name: OmniFlow iPhone IPA
+on:
+  push:
+    branches: [build/ios-20261214]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate and compile iPhone Release
+        working-directory: ios
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          command -v xcodegen || brew install xcodegen
+          test -s Cate/Core/Web/core.js
+          xcodegen generate
+          xcodebuild -quiet -project Cate.xcodeproj -scheme Cate -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/Derived" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO COMPILER_INDEX_STORE_ENABLE=NO build
+          mkdir Payload
+          cp -R "$RUNNER_TEMP/Derived/Build/Products/Release-iphoneos/Cate.app" Payload/OmniFlow.app
+          app=Payload/OmniFlow.app
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.yuooooo.omniflow.ios
+          test -s "$app/Web/core.js"
+          lipo -verify_arch arm64 "$app/$(plutil -extract CFBundleExecutable raw "$app/Info.plist")"
+          ditto -c -k --keepParent --norsrc Payload OmniFlow-iOS-unsigned.ipa
+          shasum -a 256 OmniFlow-iOS-unsigned.ipa > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OmniFlow-iOS
+          path: |
+            ios/OmniFlow-iOS-unsigned.ipa
+            ios/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
