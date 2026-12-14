@@ -1,0 +1,279 @@
+import { randomUUID } from "node:crypto";
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, isAbsolute, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import type { Defaults, Navigation, Session } from "../workspace";
+import {
+  check,
+  identifier,
+  name,
+  navigation,
+  record,
+  validateDocument,
+  WorkspaceError,
+} from "./validation";
+
+type Entry = { id: string; path: string; canvasId: string };
+const stat = (path: string) => lstatSync(path, { throwIfNoEntry: false });
+function regular(path: string) {
+  const info = stat(path);
+  check(info?.isFile() && info.nlink === 1);
+}
+function read(path: string): unknown {
+  regular(path);
+  return JSON.parse(readFileSync(path, "utf8"));
+}
+function directory(path: string) {
+  check(isAbsolute(path) && stat(path)?.isDirectory());
+  return realpathSync.native(path);
+}
+function metadata(path: string) {
+  check(directory(path) === path);
+  const folder = join(path, ".omniflow");
+  check(directory(folder) === folder);
+  const meta = read(join(folder, "workspace.json"));
+  check(record(meta) && identifier(meta.id));
+  check(meta.version === 1, "version");
+  const file = join(folder, "workspace.db");
+  regular(file);
+  for (const suffix of ["-journal", "-wal", "-shm"])
+    if (stat(file + suffix)) regular(file + suffix);
+  return { id: meta.id, file };
+}
+function database<T>(
+  file: string,
+  use: (db: DatabaseSync) => T,
+  readOnly = false,
+) {
+  const db = new DatabaseSync(file, { readOnly });
+  try {
+    db.exec("PRAGMA trusted_schema=OFF; PRAGMA busy_timeout=300");
+    return use(db);
+  } finally {
+    db.close();
+  }
+}
+function transaction<T>(db: DatabaseSync, action: () => T) {
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const result = action();
+    db.exec("COMMIT");
+    return result;
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+function verify(db: DatabaseSync, id: string) {
+  check(db.prepare("PRAGMA user_version").get()?.user_version === 1, "version");
+  check(db.prepare("SELECT id FROM workspace").get()?.id === id);
+}
+function insertCanvas(db: DatabaseSync, defaults: Defaults) {
+  const id = randomUUID();
+  const names = new Set(
+    db
+      .prepare("SELECT name FROM canvases")
+      .all()
+      .map((row) => row.name),
+  );
+  const base = defaults.zh ? "未命名画布" : "Untitled canvas";
+  let title = base;
+  for (let i = 2; names.has(title); i++) title = `${base} ${i}`;
+  const nodes = [
+    {
+      id: "sample",
+      position: { x: 0, y: 0 },
+      text: defaults.zh ? "从一个想法开始" : "Start with an idea",
+    },
+  ];
+  const history = { current: { id, name: title, nodes }, past: [], future: [] };
+  db.prepare("INSERT INTO canvases VALUES (?, ?, 0, ?, ?)").run(
+    id,
+    title,
+    JSON.stringify(history),
+    defaults.background,
+  );
+  return id;
+}
+function create(path: string, defaults: Defaults) {
+  const folder = join(path, ".omniflow");
+  check(!stat(folder), "exists");
+  mkdirSync(folder);
+  const id = randomUUID();
+  database(join(folder, "workspace.db"), (db) =>
+    transaction(db, () => {
+      db.exec(`PRAGMA user_version=1;
+      CREATE TABLE workspace(id TEXT PRIMARY KEY) STRICT;
+      CREATE TABLE canvases(id TEXT PRIMARY KEY, name TEXT NOT NULL, revision INTEGER NOT NULL, history TEXT NOT NULL, background TEXT NOT NULL) STRICT;`);
+      db.prepare("INSERT INTO workspace VALUES (?)").run(id);
+      insertCanvas(db, defaults);
+    }),
+  );
+  writeFileSync(
+    join(folder, "workspace.json"),
+    JSON.stringify({ version: 1, id }),
+    { flag: "wx" },
+  );
+}
+function load(db: DatabaseSync, workspaceId: string, selected?: string) {
+  const canvases = db
+    .prepare("SELECT id,name FROM canvases ORDER BY rowid")
+    .all()
+    .map(({ id, name: title }) => {
+      check(identifier(id) && name(title));
+      return { id, name: title };
+    });
+  const canvasId = selected ?? canvases[0]?.id;
+  check(canvasId);
+  const row = db
+    .prepare("SELECT revision,history,background,name FROM canvases WHERE id=?")
+    .get(canvasId);
+  check(row && typeof row.history === "string");
+  const document: unknown = {
+    workspaceId,
+    canvasId,
+    revision: row.revision,
+    background: row.background,
+    history: JSON.parse(row.history),
+  };
+  validateDocument(document);
+  check(document.history.current.name === row.name);
+  return { canvases, document };
+}
+
+// The first entry is the last successful selection. Only main-process dialogs supply paths.
+export class WorkspaceStore {
+  private entries: Entry[] = [];
+  private readonly registry: string;
+  private readonly defaultPath: string;
+  private revision?: number;
+  constructor(userData: string) {
+    this.registry = join(userData, "workspaces.v1.json");
+    this.defaultPath = join(directory(userData), "default-workspace");
+  }
+  private restore() {
+    if (!stat(this.registry)) return;
+    const data = read(this.registry);
+    check(Array.isArray(data));
+    this.entries = data.map((entry: unknown) => {
+      check(
+        record(entry) &&
+          identifier(entry.id) &&
+          identifier(entry.canvasId) &&
+          typeof entry.path === "string" &&
+          isAbsolute(entry.path),
+      );
+      return { id: entry.id, canvasId: entry.canvasId, path: entry.path };
+    });
+  }
+  private select(
+    path: string,
+    target?: string,
+    add?: Defaults,
+    fallback = false,
+  ): Session {
+    const { id, file } = metadata(path);
+    const known = this.entries.find(
+      (item) => item.id === id || item.path === path,
+    );
+    check(!known || (known.id === id && known.path === path), "conflict");
+    const snapshot = database(
+      file,
+      (db) => {
+        verify(db, id);
+        if (add)
+          return transaction(db, () => load(db, id, insertCanvas(db, add)));
+        return load(db, id, target ?? known?.canvasId);
+      },
+      !add,
+    );
+    const entry = { id, path, canvasId: snapshot.document.canvasId };
+    const entries = [entry, ...this.entries.filter((item) => item.id !== id)];
+    const temp = this.registry + "." + randomUUID();
+    writeFileSync(temp, JSON.stringify(entries), { flag: "wx", flush: true });
+    renameSync(temp, this.registry);
+    this.entries = entries;
+    this.revision = snapshot.document.revision;
+    const workspaces = entries.map(({ id, path }) => ({
+      id,
+      name: basename(path) || path,
+      isDefault: path === this.defaultPath,
+    }));
+    return { ...snapshot, workspaces, fallback };
+  }
+  navigate(request: Navigation, chosen?: string): Session | null {
+    navigation(request);
+    if (request.type === "start") {
+      this.restore();
+      const recent = this.entries[0];
+      if (recent) {
+        try {
+          return this.select(recent.path);
+        } catch (error) {
+          if (recent.path === this.defaultPath) throw error;
+        }
+      }
+      const path = this.defaultPath;
+      if (!this.entries.some((item) => item.path === path)) {
+        if (!stat(path)) mkdirSync(path);
+        check(directory(path) === path);
+        if (!stat(join(path, ".omniflow"))) create(path, request);
+      }
+      return this.select(path, undefined, undefined, !!recent);
+    }
+    if (request.type === "open" || request.type === "create") {
+      if (!chosen) return null;
+      const path = directory(chosen);
+      if (request.type === "create") create(path, request);
+      return this.select(path);
+    }
+    const entry =
+      request.type === "workspace"
+        ? this.entries.find((item) => item.id === request.id)
+        : this.entries[0];
+    check(entry && this.revision !== undefined);
+    return this.select(
+      entry.path,
+      request.type === "canvas" ? request.id : undefined,
+      request.type === "newCanvas" ? request : undefined,
+    );
+  }
+  save(value: unknown) {
+    validateDocument(value);
+    const entry = this.entries[0];
+    check(
+      entry &&
+        value.workspaceId === entry.id &&
+        value.canvasId === entry.canvasId,
+    );
+    check(value.revision === this.revision, "conflict");
+    const { file, id } = metadata(entry.path);
+    check(id === entry.id, "conflict");
+    database(file, (db) =>
+      transaction(db, () => {
+        verify(db, id);
+        const result = db
+          .prepare(
+            `UPDATE canvases SET name=?,history=?,background=?,revision=revision+1
+        WHERE id=? AND revision=?`,
+          )
+          .run(
+            value.history.current.name,
+            JSON.stringify(value.history),
+            value.background,
+            entry.canvasId,
+            value.revision,
+          );
+        if (result.changes !== 1) throw new WorkspaceError("conflict");
+      }),
+    );
+    return (this.revision = value.revision + 1);
+  }
+}

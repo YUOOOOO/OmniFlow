@@ -1,5 +1,24 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { WindowControls } from "../window-controls";
+import type { WorkspaceBridge } from "../workspace";
+
+const workspace: WorkspaceBridge = {
+  navigate: (request) => ipcRenderer.invoke("workspace:navigate", request),
+  save: (document) => ipcRenderer.invoke("workspace:save", document),
+  onClose(callback) {
+    const listener = (_event: unknown, token: unknown) => {
+      if (typeof token === "string") callback(token);
+    };
+    ipcRenderer.on("workspace:close", listener);
+    ipcRenderer.send("workspace:ready");
+    return () => {
+      ipcRenderer.removeListener("workspace:close", listener);
+    };
+  },
+  finishClose: (token, saved) =>
+    ipcRenderer.send("workspace:finish", token, saved),
+};
+contextBridge.exposeInMainWorld("workspace", workspace);
 
 const controls: WindowControls = {
   minimize: () => ipcRenderer.send("window:control", "minimize"),

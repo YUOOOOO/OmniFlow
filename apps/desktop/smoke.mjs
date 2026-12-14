@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, mkdir, rename } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -131,6 +131,10 @@ async function checkWorkspace(page) {
   await menu.waitFor({ state: "hidden" });
   assert.ok(await focused(trigger));
   await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  assert.ok(await focused(menu.getByRole("combobox")));
+  await page.keyboard.press("Tab");
+  assert.ok(await focused(menu.getByRole("searchbox")));
   await page.keyboard.press("Tab");
   assert.ok(await focused(current));
   await page.mouse.click(80, 120);
@@ -451,7 +455,8 @@ async function checkLayout(page, window) {
         await popup.evaluate(
           (el) =>
             el.scrollWidth <= el.clientWidth &&
-            el.scrollHeight <= el.clientHeight,
+            (el.scrollHeight <= el.clientHeight ||
+              globalThis.getComputedStyle(el).overflowY === "auto"),
         ),
         `menu overflow at ${width}`,
       );
@@ -663,6 +668,15 @@ async function checkRestart(page) {
   await checkShortcutRestart(page);
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
   const grid = page.locator(".react-flow__background pattern path");
+  assert.equal(await page.locator(".react-flow__background").count(), 0);
+  assert.equal(await page.locator(".note").count(), 2);
+  await page.getByText("第二个想法", { exact: true }).waitFor();
+  await page.getByText("关闭前末次输入", { exact: true }).waitFor();
+  await buttonFor(page, /^Workspace$/).click();
+  await buttonFor(page, /^New canvas$/).click();
+  await page
+    .locator("button.canvas-name", { hasText: "Untitled canvas" })
+    .waitFor();
   await grid.waitFor({ state: "attached" });
   const note = page.locator(".note");
   await page.keyboard.press("Control+,");
@@ -743,6 +757,11 @@ async function checkRestart(page) {
 }
 async function checkReset(page) {
   await page
+    .locator(".react-flow__background pattern path")
+    .waitFor({ state: "attached" });
+  await buttonFor(page, /^工作区$/).click();
+  await buttonFor(page, /^新建画布$/).click();
+  await page
     .locator(".react-flow__background pattern circle")
     .waitFor({ state: "attached" });
   await page.keyboard.press("Control+,");
@@ -795,6 +814,65 @@ async function checkReset(page) {
     "P09 reset persisted and malformed preferences recovered",
   );
 }
+async function checkPersistence(page, app, window) {
+  const open = () => buttonFor(page, /^工作区$/).click();
+  const title = page.locator("button.canvas-name");
+  await title.dblclick();
+  await page.locator("input.canvas-name").fill("新项目 A");
+  await page.keyboard.press("Enter");
+  await page.locator(".note").dblclick();
+  await page.locator("textarea").fill("切换前末次输入");
+  await open();
+  const menu = page.locator(".workspace-popup");
+  await menu.getByRole("searchbox").fill("untitled");
+  assert.equal(await menu.locator("[aria-current]").count(), 0);
+  await buttonFor(menu, /^Untitled canvas$/).click();
+  await page.getByText("Untitled canvas", { exact: true }).waitFor();
+  await open();
+  await buttonFor(menu, /^新项目 A$/).click();
+  await page.getByText("切换前末次输入", { exact: true }).waitFor();
+  const folder = join(profile, "local-project");
+  await mkdir(folder);
+  await app.evaluate(({ dialog }, path) => {
+    dialog.showOpenDialog = async () => ({
+      canceled: false,
+      filePaths: [path],
+    });
+  }, folder);
+  await open();
+  await buttonFor(menu, /^新建工作区$/).click();
+  await page.getByText("从一个想法开始", { exact: true }).waitFor();
+  await page.locator(".note").dblclick();
+  await page.locator("textarea").fill("本地工作区草稿");
+  const path = join(folder, ".omniflow");
+  await rename(path, path + "-offline");
+  await window.evaluate((w) => w.close());
+  const alert = page.getByRole("alert");
+  await alert.waitFor();
+  assert.match(await alert.innerText(), /尚未保存/);
+  await open();
+  await menu.getByRole("combobox").selectOption({ label: "默认工作区" });
+  await page.locator(".workspace-view:not([inert])").waitFor();
+  await page.getByText("本地工作区草稿", { exact: true }).waitFor();
+  await rename(path + "-offline", path);
+  await buttonFor(alert, /^重试$/).click();
+  await alert.waitFor({ state: "detached" });
+  await open();
+  await menu.getByRole("combobox").selectOption({ label: "默认工作区" });
+  await page.getByText("切换前末次输入", { exact: true }).waitFor();
+  await open();
+  await buttonFor(menu, /^打开工作区$/).click();
+  await page.getByText("本地工作区草稿", { exact: true }).waitFor();
+  await page.keyboard.press("Control+z");
+  await page.getByText("从一个想法开始", { exact: true }).waitFor();
+  await page.keyboard.press("Control+y");
+  await page.getByText("本地工作区草稿", { exact: true }).waitFor();
+  await page.locator(".note").dblclick();
+  await page.locator("textarea").fill("重启后可撤销");
+  globalThis.console.log(
+    "T18 workspace and canvas navigation, search, close veto and retry passed",
+  );
+}
 async function run(phase) {
   const app = await electron.launch({
     executablePath: electronPath,
@@ -824,6 +902,7 @@ async function run(phase) {
       "undefined",
     );
     page.setDefaultTimeout(5000);
+    await page.locator("button.canvas-name").waitFor();
     assert.ok(await window.evaluate((w) => w.isResizable()));
     const button = (name) => page.getByRole("button", { name });
     const maximize = button(/^(最大化|Maximize)$/);
@@ -836,8 +915,18 @@ async function run(phase) {
       );
       await (expected ? restore : maximize).waitFor({ state: "visible" });
     };
-    if (phase === "reset") {
+    if (phase === "local") {
+      await page.getByText("重启后可撤销", { exact: true }).waitFor();
+      await page.keyboard.press("Control+z");
+      await page.getByText("本地工作区草稿", { exact: true }).waitFor();
+      await page.keyboard.press("Control+y");
+      await page.getByText("重启后可撤销", { exact: true }).waitFor();
+      globalThis.console.log(
+        "T18 local workspace and history after restart passed",
+      );
+    } else if (phase === "reset") {
       await checkReset(page);
+      await checkPersistence(page, app, window);
     } else if (phase === "restart") {
       await checkRestart(page);
     } else {
@@ -873,13 +962,18 @@ async function run(phase) {
         await app.evaluate(({ app }) => app.getVersion()),
       );
     }
-    await button(/^(关闭|Close)$/).click();
+    if (phase === "initial") {
+      await page.locator(".note").first().dblclick();
+      await page.locator("textarea").fill("关闭前末次输入");
+      await window.evaluate((w) => w.close());
+    } else await button(/^(关闭|Close)$/).click();
     await waitForState(
       () => child.exitCode !== null,
       "Close did not exit Electron",
     );
   } finally {
-    if (child.exitCode === null) await app.close();
+    if (child.exitCode === null)
+      await app.evaluate(({ app }) => app.exit(1)).catch(() => child.kill());
   }
   assert.equal(child.exitCode, 0);
   globalThis.console.log("OmniFlow visible, Electron exited with code 0");
@@ -888,6 +982,7 @@ try {
   await run("initial");
   await run("restart");
   await run("reset");
+  await run("local");
 } finally {
   await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 }

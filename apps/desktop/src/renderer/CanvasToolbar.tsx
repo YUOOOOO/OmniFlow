@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { Panel, useReactFlow } from "@xyflow/react";
+import type { Navigation, Session } from "../workspace";
 import type { TextCommand, TextHistory } from "@omniflow/core";
 import "./toolbar.css";
 
@@ -17,7 +18,6 @@ function useLabels() {
     ? {
         toolbar: "画布工具栏",
         workspace: "工作区",
-        memory: "当前工作区 · 仅内存",
         rename: "重命名画布",
         select: "选择",
         hand: "抓手",
@@ -29,7 +29,6 @@ function useLabels() {
     : {
         toolbar: "Canvas tools",
         workspace: "Workspace",
-        memory: "Workspace · In memory",
         rename: "Rename canvas",
         select: "Select",
         hand: "Hand",
@@ -100,6 +99,7 @@ function CanvasName({
     <input
       autoFocus
       className="canvas-name"
+      maxLength={256}
       aria-label={labels.rename}
       defaultValue={name}
       onFocus={(event) => event.currentTarget.select()}
@@ -140,7 +140,93 @@ function CanvasName({
   );
 }
 
-type Props = {
+type NavigationProps = {
+  session: Session;
+  navigate: (request: Navigation) => void;
+};
+function WorkspaceMenu({
+  session,
+  navigate,
+  close,
+  currentName,
+}: NavigationProps & { close: () => void; currentName: string }) {
+  const { zh, preferences } = usePreferences();
+  const flow = useReactFlow();
+  const [query, setQuery] = useState("");
+  const { workspaceId, canvasId } = session.document;
+  const defaults = { zh, background: preferences.background };
+  function go(request: Navigation) {
+    close();
+    navigate(request);
+  }
+  const search = zh ? "搜索画布" : "Search canvases";
+  const list = session.canvases
+    .map((item) =>
+      item.id === canvasId ? { ...item, name: currentName } : item,
+    )
+    .filter((item) =>
+      item.name.toLowerCase().includes(query.trim().toLowerCase()),
+    );
+  return (
+    <>
+      <select
+        aria-label={zh ? "切换工作区" : "Switch workspace"}
+        value={workspaceId}
+        onChange={(event) => go({ type: "workspace", id: event.target.value })}
+      >
+        {session.workspaces.map((item) => (
+          <option key={item.id} value={item.id}>
+            {item.isDefault
+              ? zh
+                ? "默认工作区"
+                : "Default workspace"
+              : item.name}
+          </option>
+        ))}
+      </select>
+      <input
+        type="search"
+        aria-label={search}
+        placeholder={search}
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      {list.map(({ id, name }) => (
+        <button
+          key={id}
+          aria-current={id === canvasId ? "page" : undefined}
+          title={name}
+          onClick={() => {
+            if (id === canvasId) {
+              close();
+              void flow.fitView({ minZoom: 1, maxZoom: 1 });
+            } else go({ type: "canvas", id });
+          }}
+        >
+          <Icon name="workspace" />
+          <span>{name}</span>
+          {id === canvasId && <Icon name="check" />}
+        </button>
+      ))}
+      {!list.length && (
+        <strong>{zh ? "没有匹配的画布" : "No matching canvases"}</strong>
+      )}
+      <button onClick={() => go({ type: "newCanvas", ...defaults })}>
+        {zh ? "新建画布" : "New canvas"}
+      </button>
+      <div className="workspace-actions">
+        <button onClick={() => go({ type: "open" })}>
+          {zh ? "打开工作区" : "Open workspace"}
+        </button>
+        <button onClick={() => go({ type: "create", ...defaults })}>
+          {zh ? "新建工作区" : "New workspace"}
+        </button>
+      </div>
+    </>
+  );
+}
+
+type Props = NavigationProps & {
   history: TextHistory;
   dispatch: (command: TextCommand) => void;
   tool: Tool;
@@ -148,6 +234,8 @@ type Props = {
   dragging: boolean;
 };
 export function CanvasToolbar({
+  session,
+  navigate,
   history,
   dispatch,
   tool,
@@ -161,7 +249,6 @@ export function CanvasToolbar({
   const workspace = useRef<HTMLButtonElement>(null);
   const settings = useRef<HTMLButtonElement>(null);
   const timer = useRef<number>(undefined);
-  const flow = useReactFlow();
   const cancelTimer = () => window.clearTimeout(timer.current);
   useEffect(() => cancelTimer, []);
   useEffect(() => {
@@ -249,20 +336,15 @@ export function CanvasToolbar({
               setPopup("pinned");
             }}
           >
-            <strong>{labels.memory}</strong>
-            <button
-              aria-current="page"
-              title={current.name}
-              onClick={() => {
+            <WorkspaceMenu
+              session={session}
+              navigate={navigate}
+              currentName={current.name}
+              close={() => {
                 setPopup(null);
                 workspace.current?.focus();
-                void flow.fitView({ minZoom: 1, maxZoom: 1 });
               }}
-            >
-              <Icon name="workspace" />
-              <span>{current.name}</span>
-              <Icon name="check" />
-            </button>
+            />
           </div>
         )}
       </div>

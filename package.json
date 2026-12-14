@@ -9,7 +9,7 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
-    "test": "vitest run packages/core"
+    "test": "vitest run packages/core apps/desktop/test"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

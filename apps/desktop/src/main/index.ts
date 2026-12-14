@@ -1,5 +1,6 @@
 import { app, BrowserWindow } from "electron";
 import { join } from "node:path";
+import { registerWorkspace } from "./workspace-ipc";
 
 async function start() {
   await app.whenReady();
@@ -16,6 +17,7 @@ async function start() {
       sandbox: true,
     },
   });
+  registerWorkspace(window, app.getPath("userData"));
   const contents = window.webContents;
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event) => event.preventDefault());

@@ -1,4 +1,7 @@
-import { useReducer, useState } from "react";
+import { useState } from "react";
+import type { Editor } from "./Workspace";
+import type { Session } from "../workspace";
+type Props = { editor: Editor; session: Session };
 import { commands, useCommands, type Tool } from "./commands";
 import {
   Background,
@@ -12,12 +15,12 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import { applyTextCommand, type Point, type TextHistory } from "@omniflow/core";
+import type { Point } from "@omniflow/core";
 import "@xyflow/react/dist/style.css";
 import "./canvas.css";
 import { CanvasToolbar } from "./CanvasToolbar";
 
-import { usePreferences, type Pattern } from "./preferences";
+import { usePreferences } from "./preferences";
 
 import { BackgroundMenu } from "./BackgroundMenu";
 function useLabels() {
@@ -37,29 +40,12 @@ function useLabels() {
         hint: "Double-click to edit · Drag to move",
       };
 }
-function initial(zh: boolean): TextHistory {
-  return {
-    current: {
-      id: "canvas-1",
-      name: zh ? "未命名画布" : "Untitled canvas",
-      nodes: [
-        {
-          id: "sample",
-          position: { x: 0, y: 0 },
-          text: zh ? "从一个想法开始" : "Start with an idea",
-        },
-      ],
-    },
-    past: [],
-    future: [],
-  };
-}
 type Note = Node<
   {
     text: string;
     editing: boolean;
     edit: () => void;
-    commit: (text: string) => void;
+    commit: (text: string, finished: boolean) => void;
   },
   "note"
 >;
@@ -74,7 +60,8 @@ function NoteView({ data }: NodeProps<Note>) {
           className="nodrag nopan nowheel nokey"
           aria-label={labels.edit}
           defaultValue={data.text}
-          onBlur={(event) => data.commit(event.currentTarget.value)}
+          onChange={(event) => data.commit(event.currentTarget.value, false)}
+          onBlur={(event) => data.commit(event.currentTarget.value, true)}
           onKeyDown={(event) => {
             event.stopPropagation();
             if (event.nativeEvent.isComposing) return;
@@ -128,10 +115,11 @@ function ZoomPanel() {
   );
 }
 
-function CanvasView() {
+function CanvasView({ editor, session }: Props) {
   const flow = useReactFlow<Note>();
   const { preferences, zh } = usePreferences();
-  const [history, dispatch] = useReducer(applyTextCommand, zh, initial);
+  const { history, background: pattern } = session.document;
+  const { dispatch, setPattern } = editor;
 
   const [menu, setMenu] = useState<Point>();
 
@@ -140,7 +128,6 @@ function CanvasView() {
   const [selected, setSelected] = useState(new Set<string>());
   const [editing, setEditing] = useState<string>();
   const [tool, setTool] = useState<Tool>("select");
-  const [pattern, setPattern] = useState<Pattern>(preferences.background);
   const dragging = !!preview;
   const notes: Note[] = history.current.nodes.map(({ id, text, position }) => ({
     id,
@@ -152,9 +139,9 @@ function CanvasView() {
       text,
       editing: editing === id && measured.has(id),
       edit: () => setEditing(id),
-      commit: (text) => {
-        dispatch({ type: "edit", id, text });
-        setEditing(undefined);
+      commit: (text, finished) => {
+        editor.edit(id, text, finished);
+        if (finished) setEditing(undefined);
       },
     },
   }));
@@ -254,6 +241,8 @@ function CanvasView() {
         )}
         <ZoomPanel />
         <CanvasToolbar
+          navigate={editor.navigate}
+          session={session}
           history={history}
           dispatch={dispatch}
           tool={tool}
@@ -274,10 +263,10 @@ function CanvasView() {
   );
 }
 
-export function Canvas() {
+export function Canvas(props: Props) {
   return (
     <ReactFlowProvider>
-      <CanvasView />
+      <CanvasView {...props} />
     </ReactFlowProvider>
   );
 }

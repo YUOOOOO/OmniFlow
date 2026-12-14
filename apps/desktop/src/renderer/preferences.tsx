@@ -6,8 +6,8 @@ import {
   type ReactNode,
 } from "react";
 
-export const patterns = ["dots", "grid", "solid"] as const;
-export type Pattern = (typeof patterns)[number];
+import type { Pattern } from "../workspace";
+export { patterns, type Pattern } from "../workspace";
 export type Preferences = {
   language: "zh-CN" | "en";
   theme: "system" | "light" | "dark";

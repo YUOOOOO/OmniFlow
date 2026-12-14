@@ -83,3 +83,13 @@ Alma 与开发成员在 apps/desktop 增加五类全局偏好与当前画布背�
 ## 2026-12-15 · T17 自定义快捷键验收通过
 
 用户确认 60f65c5 通过。Alma 核对后续仅有进度和日志变化，沿用 18 项单测与三轮 Electron 验证结果，本次未重跑。快进合入 develop。
+
+## 2026-12-15 · T18 P01/P02/P04/P06/P09 本地工作区与画布
+
+- Codex 在 `feat/workspace-persistence` 基于 `f676bcf` 先登记再开发。按要求只交付本地未提交补丁，未推送或启动常驻应用。原未跟踪 `docs/DEVELOPMENT-GUIDE.md` 前后 Git 对象指纹一致。
+- 改动 `apps/desktop/src` 的 main 入口、workspace-store、workspace-ipc、validation、preload、workspace 契约、renderer 的入口、Workspace、Canvas、CanvasToolbar、commands、preferences 和 toolbar.css；新增 `apps/desktop/test/workspace.test.ts`，更新 smoke.mjs、tsconfig.node.json、根 package.json、README、CHANGELOG、ARCHITECTURE、DESIGN、TESTING 与交接记录。未新增依赖，沿用 core 命令与历史。
+- 主进程用 `node:sqlite`、目录与库身份核对、事务及修订条件更新，独占初始化元数据。渲染端合并同轮文本编辑，防抖串行保存，导航和原生关闭等待确认。失败时阻止离开并保留重试，冲突不强写。
+- Windows、Node 22.23.4，使用 `npx --yes pnpm@10.28.2`：`install --frozen-lockfile --offline` 通过；`format:check` 退出 1，未改动的 Settings.tsx、Shortcuts.tsx、shortcuts.css、core/src/{commands,index}.ts、core/test/commands.test.ts 均为 i/lf w/crlf。未重写这些文件，`format:check --end-of-line auto` 通过。`lint`、`typecheck`、`test`（23/23，含 5 个临时库用例）、`build` 通过，Node 提示 SQLite 为实验特性。`git diff --check` 通过，仅有行尾转换提示。
+- `smoke` 首次三轮通过，补充外部工作区重启断言后四轮均正常退出（码 0）。临时 profile 内验证新建、打开、搜索改名、历史、背景、原生关闭前输入、目录离线时阻止关闭和切换、恢复后重试；测试目录已清理。原生选择器仅模拟返回路径，未操作真实用户工作区。
+- 下一步手测系统目录对话框、实体输入法、低磁盘空间及安装包；未测其他平台、断电和大历史性能。同步写整份历史可能阻塞大文档；真实修订冲突需人工保全草稿，不自动合并。资源、备份迁移和多窗口协同不在本次范围。回退仅反向移除 T18 差异和新增源码、测试，保留 `.omniflow`、默认工作区和本机登记文件；旧版不会展示持久化数据。
+- Alma 在 Node 24.23.0 复审，lint、类型、23 项单测、构建和四轮窗口回归通过。默认格式检查报六个未改文件的本地 CRLF 差异，逐个检查 Git 原文及全仓自动识别行尾均通过。待用户验收，不合入 develop。
