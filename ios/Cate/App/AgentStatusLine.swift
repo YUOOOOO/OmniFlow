@@ -45,7 +45,7 @@ struct AgentStatusLine: View {
                 }
                 .accessibilityLabel("\(connected.count) connected panels")
                 Menu {
-                    Picker("Send Context", selection: Binding(get: { panel.contextMode }, set: setMode)) {
+                    Picker("Send Context", selection: Binding(get: { panel.contextMode }, set: { mode in setMode(mode) })) {
                         ForEach(core.contextModes, id: \.mode) { Text($0.label).tag($0.mode) }
                     }
                 } label: {
