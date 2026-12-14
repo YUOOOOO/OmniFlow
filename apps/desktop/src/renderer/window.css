@@ -10,26 +10,28 @@
 }
 body {
   margin: 0;
-  background: radial-gradient(circle, var(--dot) 0.8px, transparent 1px)
-    center / 22px 22px var(--surface);
+  background: var(--surface);
   color: var(--ink);
   font-family: system-ui, sans-serif;
   user-select: none;
 }
 #root {
-  display: grid;
-  place-items: center;
   height: 100vh;
 }
 h1 {
   margin: 0;
-  font-size: 36px;
+  position: fixed;
+  top: 7px;
+  left: 16px;
+  pointer-events: none;
+  font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.045em;
 }
 header {
   position: fixed;
   inset: 0 0 auto;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
   -webkit-app-region: drag;

@@ -16,6 +16,85 @@ async function waitForState(check, description) {
 import electronPath from "electron";
 import { _electron as electron } from "playwright";
 
+async function checkCanvas(page) {
+  const note = page.locator(".note");
+  const text = note.locator(".note-text");
+  const original = await text.innerText();
+  const center = async () => {
+    const box = await note.boundingBox();
+    assert.ok(box);
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const at = async (x, y) => {
+    const p = await center();
+    return Math.abs(p.x - x) < 1 && Math.abs(p.y - y) < 1;
+  };
+  const drag = async (button, x, y, dx, dy) => {
+    await page.mouse.move(x, y);
+    await page.mouse.down({ button });
+    await page.mouse.move(x + dx, y + dy, { steps: 12 });
+    await page.mouse.up({ button });
+  };
+  const start = await center();
+  for (const button of ["right", "middle"]) {
+    const before = await center();
+    await drag(button, 100, 110, 40, 30);
+    await waitForState(
+      () => at(before.x + 40, before.y + 30),
+      button + " pan failed",
+    );
+  }
+  const before = await center();
+  const x = Math.round(start.x - 60),
+    y = Math.round(start.y - 40);
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, 4000);
+  const reset = page.getByRole("button", { name: /^(复位视图|Reset view)$/ });
+  await waitForState(
+    async () => (await reset.innerText()) === "10%",
+    "minimum zoom",
+  );
+  await waitForState(
+    () => at(x + (before.x - x) * 0.1, y + (before.y - y) * 0.1),
+    "wheel anchor moved",
+  );
+  await note.dblclick();
+  const editor = page.getByRole("textbox");
+  await editor.waitFor();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText("中文画布");
+  assert.equal(await editor.inputValue(), "中文画布");
+  await page.keyboard.press("Control+z");
+  assert.equal(await editor.inputValue(), original);
+  await page.keyboard.press("Control+a");
+  await page.keyboard.insertText("中文画布");
+  await page.mouse.click(80, 120);
+  assert.equal(await text.innerText(), "中文画布");
+  const p = await center();
+  await drag("left", p.x, p.y, 90, 50);
+  await waitForState(() => at(p.x + 90, p.y + 50), "drag failed");
+  await page.keyboard.press("Control+z");
+  await waitForState(
+    () => at(p.x, p.y),
+    "single undo did not restore position",
+  );
+  assert.equal(await text.innerText(), "中文画布");
+  await page.keyboard.press("Control+z");
+  await waitForState(
+    async () => (await text.innerText()) === original,
+    "extra drag history",
+  );
+  await reset.click();
+  await waitForState(
+    async () =>
+      (await reset.innerText()) === "100%" && (await at(start.x, start.y)),
+    "reset view",
+  );
+  globalThis.console.log(
+    "P03/P04 pan, wheel anchor, 10% Chinese editing, drag undo and reset passed",
+  );
+}
+
 const profile = await mkdtemp(join(tmpdir(), "omniflow-smoke-"));
 try {
   const app = await electron.launch({
@@ -71,6 +150,7 @@ try {
     await checkMaximized(true);
     await window.evaluate((w) => w.unmaximize());
     await checkMaximized(false);
+    await checkCanvas(page);
     await button(/^(关闭|Close)$/).click();
     await waitForState(
       () => child.exitCode !== null,

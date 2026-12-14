@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import type { WindowControls } from "../window-controls";
+import { Canvas } from "./Canvas";
 import "./window.css";
 
 declare global {
@@ -68,6 +69,7 @@ if (!root) throw new Error("Missing application root");
 createRoot(root).render(
   <>
     <WindowHeader />
+    <Canvas />
     <h1>OmniFlow</h1>
   </>,
 );

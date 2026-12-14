@@ -1,0 +1,85 @@
+:root {
+  --card: #fff;
+  --muted: #667389;
+  --shadow: 0 4px 18px #2630440d, 0 1px 3px #26304408;
+}
+h1::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 3px solid var(--focus);
+  border-radius: 50% 50% 50% 20%;
+  margin-right: 7px;
+  vertical-align: -2px;
+}
+.note,
+.zoom-panel {
+  background: var(--card);
+  border: 1px solid var(--dot);
+  box-shadow: var(--shadow);
+  border-radius: 14px;
+}
+.note {
+  width: 280px;
+  padding: 22px 24px 16px;
+}
+.note:hover,
+.selected .note,
+.note:focus-within {
+  border-color: var(--focus);
+}
+.note:focus-within {
+  outline: 2px solid var(--hover);
+}
+.note-text,
+.note textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 60px;
+  padding: 0;
+  border: none;
+  outline: none;
+  font:
+    500 19px/30px system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: none;
+  field-sizing: content;
+}
+.note textarea {
+  user-select: text;
+}
+.note small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.react-flow .zoom-panel {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  margin: 22px;
+  border-radius: 12px;
+}
+.zoom-panel button {
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.zoom-panel button:nth-child(2) {
+  width: 58px;
+  font:
+    600 13px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.zoom-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

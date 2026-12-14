@@ -9,6 +9,8 @@
     "smoke": "node smoke.mjs"
   },
   "dependencies": {
+    "@omniflow/core": "workspace:*",
+    "@xyflow/react": "^13.1.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },
@@ -19,7 +21,7 @@
     "@vitejs/plugin-react": "^5",
     "electron": "45.4.1",
     "electron-vite": "^5",
-    "vite": "^7",
-    "playwright": "^1.57.0"
+    "playwright": "^1.57.0",
+    "vite": "^7"
   }
 }

@@ -27,3 +27,7 @@ Alma 与开发成员在 feat/frameless-window 修改 apps/desktop 主进程、pr
 ## 2026-12-15 · P02 窗口验收
 
 用户确认 2084338 通过。Alma 已将该版本快进合入 develop，核对代码与验收版本一致，仅更新开发日志与进度表。下一项为 P03、P04 画布技术验证。
+
+## 2026-12-15 · P03/P04 基础验证
+
+Alma 与开发成员在 feat/canvas-basics 接入 React Flow，apps/desktop 提供视图，packages/core 管理内存历史。格式、Lint、类型、9 项单测、构建和三轮窗口测试通过。待用户体验平移、缩放、实体输入法和撤销。仅一个示例节点，不持久化。
