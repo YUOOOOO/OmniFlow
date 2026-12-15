@@ -111,3 +111,7 @@ Alma 与开发成员在 apps/desktop 增加五类全局偏好与当前画布背�
 - 修改 desktop 的 Canvas.tsx 和 smoke.mjs，新增 viewport.ts 及 viewport.test.ts。按 ID 对保存世界中心和比例，切换与正常关闭刷新。同步 PRD、DESIGN、ARCHITECTURE、TESTING、PROGRESS、DEVLOG、CHANGELOG 和 README。没有新增依赖或工作区迁移。
 - Windows、Node 24.22.3、本地 bin 和离线 pnpm 10.28.2。ESLint、Prettier（自动行尾，均排除 .local）、类型检查、34/34 单测与生产构建通过。仅 smoke 指定设备比例 1，四个进程均退出 0。860×640 改到 163% 随即关闭，800×600 重启恢复 (−50, −60, 163%)，文档仍可撤销重做。
 - 未提交或推送。待复核原生 125% 显示。强制终止可能丢失未刷新的视口。回退本次代码、测试与文档即可，旧版本忽略本机视口键。
+
+## 2026-12-15 · T19 视口记忆验收通过
+
+用户确认 7608fd2 通过。Alma 将 develop 从 942b5a2 快进至验收版本，核对代码一致，仅更新 PROGRESS 和 DEVLOG。沿用 34 项单测及四轮 Electron 回归结果，未重复运行。
