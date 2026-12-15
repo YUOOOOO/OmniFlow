@@ -100,3 +100,7 @@ Alma 与开发成员在 apps/desktop 增加五类全局偏好与当前画布背�
 - 修改 desktop 渲染层 Canvas.tsx、canvas.css、toolbar.css，新增 zoom.ts 和 test/zoom.test.ts，调整 smoke.mjs，同步 PRD、DESIGN、TESTING、PROGRESS、DEVLOG 和 CHANGELOG。React Flow zoomTo 保持视口中心，复位 SVG 沿用 reset 命令与快捷键提示。无新依赖或存储变更。
 - Windows、Node 24.22.3，本地 bin。默认 Prettier 检查报 38 个未改文件，含 .local 下 3 个。排除 .local 并自动识别行尾通过。ESLint、core 和 desktop 两端类型检查、26/26 单测、生产构建通过。独立临时配置完整 smoke 四轮均退出 0，覆盖平移后实际比例与中心、取消、模拟 IME、快捷键、双语、窄窗及工作区回归。
 - 未提交或推送。下一步用户验收实体输入法候选和高 DPI 外观，自动事件无法覆盖原生候选窗。回退仅撤销本次渲染层、测试和文档差异，保留工作区数据。
+
+## 2026-12-15 · T18 工作区持久化与缩放验收通过
+
+用户确认 337419c 通过。Alma 将 develop 从 f676bcf 快进到 337419c（含 39c5f00），仅补记 PROGRESS 和 DEVLOG。构建、26 项单测通过。默认 125% 显示缩放下右拖位移断言间歇失败，原因待查。另一次 T16 等待 1000×700 超时，实测原生内容区 1000×701，页面 1000×702。仅测试进程指定 --force-device-scale-factor=1 后，合并前后完整四轮 smoke 均通过。保留原断言，后续复核分数缩放。
