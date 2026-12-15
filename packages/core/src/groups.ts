@@ -76,6 +76,27 @@ function dimensions(n: TextNode, m?: Measurements) {
     height: n.height ?? size?.height ?? 120,
   };
 }
+function memberBounds(children: readonly TextNode[], measured?: Measurements) {
+  let left = Infinity,
+    right = -Infinity,
+    top = Infinity,
+    bottom = -Infinity;
+  for (const n of children) {
+    const { width, height } = dimensions(n, measured);
+    const { x, y } = n.position;
+    left = Math.min(left, x - width / 2 - 24);
+    right = Math.max(right, x + width / 2 + 24);
+    top = Math.min(top, y - height / 2 - 52);
+    bottom = Math.max(bottom, y + height / 2 + 24);
+  }
+
+  return {
+    position: { x: (left + right) / 2, y: (top + bottom) / 2 },
+    width: Math.max(180, right - left),
+    height: Math.max(110, bottom - top),
+  };
+}
+
 export function changeGroup(nodes: readonly TextNode[], c: GroupCommand) {
   if (c.type === "group") {
     const children = nodes.filter((n) => c.ids.has(n.id));
@@ -87,25 +108,12 @@ export function changeGroup(nodes: readonly TextNode[], c: GroupCommand) {
       return nodes;
     if (!c.id.trim() || nodes.some((n) => n.id === c.id))
       throw new RangeError("Invalid group ID");
-    let left = Infinity,
-      right = -Infinity,
-      top = Infinity,
-      bottom = -Infinity;
-    for (const n of children) {
-      const { width, height } = dimensions(n, c.measured);
-      const { x, y } = n.position;
-      left = Math.min(left, x - width / 2 - 24);
-      right = Math.max(right, x + width / 2 + 24);
-      top = Math.min(top, y - height / 2 - 52);
-      bottom = Math.max(bottom, y + height / 2 + 24);
-    }
-    if (right - left > 16384 || bottom - top > 16384) return nodes;
+    const bounds = memberBounds(children, c.measured);
+    if (bounds.width > 16384 || bounds.height > 16384) return nodes;
     const frame: TextNode = {
       id: c.id,
       text: c.text,
-      position: { x: (left + right) / 2, y: (top + bottom) / 2 },
-      width: right - left,
-      height: bottom - top,
+      ...bounds,
       group: {
         kind: c.kind,
         collapsed: false,
@@ -196,6 +204,29 @@ export function groupMove(
     fixed.push(placement.node);
     occupied.set(frame.id, fixed);
     frames.set(frame.id, placement.frame);
+  }
+  // A source can also receive members. Fit only after all placements are final.
+  const sources = new Set<string>();
+  for (const n of result) {
+    const source = byId.get(n.id)?.groupId;
+    if (source && source !== n.groupId && frames.has(source))
+      sources.add(source);
+  }
+  for (const id of sources) {
+    const frame = frames.get(id)!;
+    const children = occupied.get(id) ?? result.filter((n) => n.groupId === id);
+    const bounds = children.length
+      ? memberBounds(children, measured)
+      : {
+          width: 180,
+          height: 110,
+          position: {
+            x: frame.position.x - (frame.width! - 180) / 2,
+            y: frame.position.y - (frame.height! - 110) / 2,
+          },
+        };
+    if (bounds.width > 16384 || bounds.height > 16384) return nodes.slice();
+    frames.set(id, { ...frame, ...bounds });
   }
   return result.map((n) => frames.get(n.id) ?? n);
 }

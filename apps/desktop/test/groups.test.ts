@@ -25,6 +25,94 @@ const create = (kind: "ordinary" | "container") =>
     ids: new Set(["a", "b"]),
     text: "Group",
   });
+it("refits diagonal departures without moving survivors in one history step", () => {
+  const diagonal = apply(history, {
+    type: "move",
+    positions: new Map([["a", { x: -300, y: -200 }]]),
+  });
+  const g = apply(diagonal, {
+    type: "group",
+    kind: "container",
+    id: "g",
+    ids: new Set(["a", "b"]),
+    text: "Group",
+  });
+  for (const [id, index] of [
+    ["b", 0],
+    ["a", 1],
+  ] as const) {
+    const h = apply(g, {
+      type: "move",
+      positions: new Map([[id, { x: 900, y: 800 }]]),
+    });
+    const survivor = g.current.nodes[index];
+    expect(h.current.nodes[index]).toEqual(survivor);
+    expect(h.current.nodes[3]).toMatchObject({
+      width: 248,
+      height: 196,
+      position: { x: survivor.position.x, y: survivor.position.y - 14 },
+    });
+    const undo = apply(h, { type: "undo" });
+    expect(undo.current).toEqual(g.current);
+    expect(apply(undo, { type: "redo" }).current).toEqual(h.current);
+  }
+});
+it("shrinks an emptied batch at the original top left and fits transfers", () => {
+  const g = create("container");
+  const empty = apply(g, {
+    type: "move",
+    positions: new Map([
+      ["a", { x: -500, y: 0 }],
+      ["b", { x: -900, y: 0 }],
+    ]),
+  });
+  expect(empty.current.nodes[3]).toMatchObject({
+    width: 180,
+    height: 110,
+    position: { x: -34, y: -57 },
+  });
+  const two = apply(g, {
+    type: "group",
+    kind: "container",
+    id: "other",
+    text: "Other",
+    ids: new Set(["c"]),
+  });
+  const moved = apply(two, {
+    type: "move",
+    positions: new Map([["b", { x: 600, y: 0 }]]),
+  });
+  expect(moved.current.nodes[3].width).toBe(248);
+  expect(moved.current.nodes[1].groupId).toBe("other");
+  expect(moved.current.nodes[4].height).toBe(340);
+  expect(apply(moved, { type: "undo" }).current).toEqual(two.current);
+});
+it("includes measured edges of all remaining members", () => {
+  const added = apply(history, {
+    type: "add",
+    node: { id: "d", text: "D", position: { x: -200, y: -150 } },
+  });
+  const measured = new Map([["d", { width: 300, height: 200 }]]);
+  const group = apply(added, {
+    type: "group",
+    kind: "container",
+    id: "g",
+    text: "Group",
+    ids: new Set(["a", "b", "d"]),
+    measured,
+  });
+  const moved = apply(group, {
+    type: "move",
+    positions: new Map([["b", { x: 900, y: 0 }]]),
+    measured,
+  });
+  expect(moved.current.nodes[4]).toMatchObject({
+    width: 498,
+    height: 386,
+    position: { x: -125, y: -109 },
+  });
+  expect(moved.current.nodes[3]).toEqual(group.current.nodes[3]);
+});
 const doc = (h: unknown) => ({
   workspaceId: "w",
   canvasId: "c",

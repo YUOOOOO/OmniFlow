@@ -191,7 +191,7 @@ for (const dpr of [1, 1.25])
       await choose("折叠", "Collapse");
       await title().click(right);
       await choose("展开", "Expand");
-      const child = notes().filter({ hasText: "T24" });
+      let child = notes().filter({ hasText: "T24" });
       await child.waitFor();
       const start = await child.boundingBox();
       const container = await frame().boundingBox();
@@ -204,6 +204,60 @@ for (const dpr of [1, 1.25])
       await title().click(right);
       await choose("展开", "Expand");
 
+      const compact = await frame().boundingBox();
+      const anchor = await notes().first().boundingBox();
+      const centre = (b) => [b.x + b.width / 2, b.y + b.height / 2];
+      const dropAt = async (x, y) => {
+        const [cx, cy] = centre(await child.boundingBox());
+        await drag(child, x - cx, y - cy);
+      };
+      assert.ok(
+        compact.width < container.width && compact.height < container.height,
+      );
+      for (let round = 1; round <= 3; round++) {
+        await dropAt(
+          compact.x + compact.width - 30,
+          compact.y + compact.height - 25,
+        );
+        const expanded = await frame().boundingBox();
+        const inside = await child.boundingBox();
+        assert.deepEqual(await notes().first().boundingBox(), anchor);
+        await dropAt(
+          expanded.x + expanded.width - 65,
+          expanded.y + expanded.height + 24,
+        );
+        const shrunk = await frame().boundingBox();
+        globalThis.console.log(
+          "cycle",
+          dpr,
+          round,
+          JSON.stringify({
+            expanded,
+            shrunk,
+            anchor: centre(anchor),
+            inside: centre(inside),
+            outside: centre(await child.boundingBox()),
+          }),
+        );
+        assert.ok(
+          expanded.width > compact.width && expanded.height > compact.height,
+        );
+        assert.deepEqual(shrunk, compact);
+        assert.deepEqual(await notes().first().boundingBox(), anchor);
+      }
+      await app.close();
+      await launch();
+      await page.waitForFunction(
+        (expected) =>
+          globalThis.document
+            .querySelector(".group-frame")
+            ?.getBoundingClientRect().width === expected,
+        compact.width,
+      );
+      assert.deepEqual(await frame().boundingBox(), compact);
+      child = notes().filter({ hasText: "T24" });
+      await child.waitFor();
+
       const viewportWidth = await page.evaluate(() => globalThis.innerWidth);
       await page.mouse.click(viewportWidth - 90, 135, right);
       await choose("添加文本", "Add text");
@@ -211,15 +265,14 @@ for (const dpr of [1, 1.25])
       await key("Escape");
       const second = () => notes().filter({ hasText: "Second" });
       const origin = await second().boundingBox();
-      const insideY = start.y;
-      await drag(child, 0, insideY - outside.y);
+      await dropAt(compact.x + 50, compact.y + 15);
       const resident = await notes().first().boundingBox();
       const first = await child.boundingBox();
       const initial = await frame().boundingBox();
       await drag(
         second(),
-        outside.x + outside.width / 2 - origin.x - origin.width / 2,
-        insideY + outside.height / 2 - origin.y - origin.height / 2,
+        centre(first)[0] - centre(origin)[0],
+        centre(first)[1] - centre(origin)[1],
       );
       const placed = await second().boundingBox();
       const grown = await frame().boundingBox();
