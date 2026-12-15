@@ -6,7 +6,8 @@ T20–T22 P02/P04 · 6110592 用户验收通过，已合入 develop。
 
 | 任务 | 负责人 | 状态 | 涉及文件或模块 | 验收与下一步 |
 |---|---|---|---|---|
-| T24 P05 | Developer | 已实现，待联调 | core 分组、desktop 画布、校验、剪贴板、菜单及测试 | 43 项单测、类型、构建及 T24/T22 双语双比例通过。待与 T23 联调拖动 |
+| T23+T24 P03/P05 | Developer | 技术验收通过 | Canvas、smartGuides、Electron | 类型、50 项单测、构建、smoke、T23、T24、联动双语双比例通过，待人工验收 |
+| T24 P05 | Developer | 已联调 | core 分组、desktop 画布、校验、剪贴板、菜单及测试 | 43 项单测、类型、构建及 T24/T22 双语双比例通过。已与 T23 联调拖动 |
 | T21/T22 P04 选中交互返修 | Developer | 用户复验通过 | desktop 画布、菜单、双语、Electron 测试及文档 | da5e776 单击出现操作栏和手柄，返修后均为零。双语 100% 和 125% 无溢出，历史及跨画布回归通过 |
 | DOC-001 交接流程 | Alma | 已完成 | AGENTS.md、docs/DEVLOG.md、docs/PROGRESS.md | 交接记录纳入首版文档基线 |
 | DOC-002 首次本地提交 | Alma | 已初始化 main | 项目文档和 .gitignore | 后续按技术验证计划接手 |
@@ -22,6 +23,7 @@ T20–T22 P02/P04 · 6110592 用户验收通过，已合入 develop。
 | T18 P03 缩放验收反馈 | Alma、Developer | 337419c 用户验收通过 | desktop 画布、样式、中英文、单测、smoke 和文档 | 已合入 develop。125% 显示缩放下的窗口尺寸和右拖测试问题详见 DEVLOG。 |
 | T18 P01/P02/P04/P06/P09 本地工作区持久化 | Alma、Codex | 用户验收通过 | desktop 主进程、preload、画布与导航、临时库和 Electron 测试、文档 | 39c5f00 随 337419c 合入 develop。26 项单测和 100% 显示缩放下四轮窗口回归通过。 |
 | T20 P04 节点剪贴板 | Developer | 用户验收通过 | core 历史和快捷键、desktop 画布、单测与 t20.mjs | 37 项单测、类型、构建与隔离 Electron 通过，菜单联调通过 |
+| T23 P03 智能吸附 | Developer | 技术验收通过 | desktop 画布、设置、单测、t23.mjs 与文档 | 46 项单测、类型、构建、中英文 100% 和 125% Electron 窄窗通过，已集成 |
 | T19 P03/P07 视口记忆 | Alma、Developer | 7608fd2 用户验收通过，已合入 develop | desktop 画布、视图存储、单测、smoke 和文档 | 34 项单测及四轮 Electron 回归通过。覆盖跨工作区、异尺寸重启与立即关闭。 |
 
 ## 接手提示

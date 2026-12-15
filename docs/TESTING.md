@@ -1,5 +1,7 @@
 # 测试与验收计划
 
+T23/T24 联调：以 T23 中心网格替代旧左上角口径，34 对齐到 44。构建后在 Git Bash 执行 `OMNIFLOW_GROUP_GUIDES=1 node apps/desktop/t24.mjs`，以中英文 100%/125% 隔离窗口验证菜单边界、组框吸附、成员间距、松手清线与一次撤销。
+
 T24 P05 用本地 vitest run apps/desktop/test/groups.test.ts --exclude 'out/**' 验证分组、历史、旧数据与剪贴板。桌面构建后运行 `node apps/desktop/t24.mjs`，在临时 userData 内分别以中英文 100% 和 125% 检查右键菜单边界、建组、实际移动和缩放比例、复制撤销、解组、容器样式与命名、拖出拖回、折叠重启、撤销和聚焦居中。
 
 工程检查按顺序执行 `pnpm format:check`、`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 和 `pnpm smoke`。无全局 pnpm 时用 `npx --yes pnpm@10.28.2` 替代。启动测试会自动关闭独立窗口。下方产品用例仍待执行。建议用 Vitest 验证纯逻辑与临时 SQLite 库，用 Playwright 驱动真实 Electron 窗口。原生窗口、触控板、输入法和高分屏补充手测。

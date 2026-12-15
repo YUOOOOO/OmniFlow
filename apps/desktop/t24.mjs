@@ -73,6 +73,62 @@ for (const dpr of [1, 1.25])
       await key("Control+g");
       await frame().waitFor();
       assert.equal(await page.locator(".note-actions,.note-resize").count(), 0);
+      if (env.OMNIFLOW_GROUP_GUIDES === "1") {
+        const viewport = await page.evaluate(() => ({
+          w: globalThis.innerWidth,
+          h: globalThis.innerHeight,
+        }));
+        await page.mouse.click(viewport.w - 75, viewport.h - 120, right);
+        await choose("添加文本", "Add text");
+        await page.locator("textarea").fill("External target");
+        await key("Escape");
+        const target = await notes()
+          .filter({ hasText: "External target" })
+          .boundingBox();
+        const items = [frame(), notes().nth(0), notes().nth(1)];
+        const boxes = () =>
+          Promise.all(items.map((item) => item.boundingBox()));
+        const initial = await boxes();
+        const start = await title().boundingBox();
+        const x = start.x + start.width / 2,
+          y = start.y + start.height / 2;
+        const dy = target.y - initial[0].y - initial[0].height;
+        assert.ok(Math.abs(dy) > 8);
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + 35, y + dy + 4, { steps: 12 });
+        const guide = page.locator(".smart-guide").first();
+        await guide.waitFor({ state: "attached" });
+        await page.mouse.up();
+        await guide.waitFor({ state: "detached" });
+        const moved = await boxes();
+        const dx = moved[0].x - initial[0].x;
+        for (const [i, b] of moved.entries()) {
+          assert.ok(
+            Math.abs(b.y - initial[i].y - dy) < 1.5,
+            JSON.stringify({ i, b, initial, dy, target }),
+          );
+          assert.ok(Math.abs(b.x - initial[i].x - dx) < 1.5);
+        }
+        await key("Control+z");
+        await page.waitForFunction(
+          (top) =>
+            Math.abs(
+              globalThis.document
+                .querySelector(".group-frame")
+                .getBoundingClientRect().top - top,
+            ) < 1.5,
+          initial[0].y,
+        );
+        for (const [i, b] of (await boxes()).entries()) {
+          assert.ok(
+            Math.abs(b.y - initial[i].y) < 1.5 &&
+              Math.abs(b.x - initial[i].x) < 1.5,
+          );
+        }
+        globalThis.console.log("T23+T24 OK", zh ? "zh" : "en", dpr, { dx, dy });
+        continue;
+      }
       async function drag(locator, dx, dy) {
         const b = await locator.boundingBox();
         const x = b.x + b.width / 2,
@@ -138,16 +194,19 @@ for (const dpr of [1, 1.25])
       const child = notes().filter({ hasText: "T24" });
       await child.waitFor();
       const start = await child.boundingBox();
-      await drag(child, 0, 245);
-      assert.ok(Math.abs((await child.boundingBox()).y - start.y - 245) < 2);
+      const container = await frame().boundingBox();
+      await drag(child, 0, container.y + container.height - start.y - 4);
+      const outside = await child.boundingBox();
+      assert.ok(Math.abs(outside.y - container.y - container.height) < 2);
       await title().click(right);
       await choose("折叠", "Collapse");
       assert.equal(await notes().count(), 1);
       await title().click(right);
       await choose("展开", "Expand");
 
-      await drag(child, 0, -245);
-      assert.ok(Math.abs((await child.boundingBox()).y - start.y) < 2);
+      const insideY = container.y + (container.height - outside.height) / 2;
+      await drag(child, 0, insideY - outside.y);
+      assert.ok(Math.abs((await child.boundingBox()).y - insideY) < 2);
 
       await title().click(right);
       await choose("折叠", "Collapse");

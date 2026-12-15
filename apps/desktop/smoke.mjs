@@ -491,7 +491,9 @@ async function checkLayout(page, window) {
       assert.ok(small.x >= 0 && small.x + small.width <= 320);
       assert.ok(small.y >= 0 && small.y + small.height <= 200);
       await buttonFor(panel, /^画布$/).click();
-      const snap = panel.getByRole("switch");
+      const snap = panel.getByRole("switch", {
+        name: /^(网格吸附|Snap to grid)$/,
+      });
       await snap.click();
       assert.equal(await snap.getAttribute("aria-checked"), "true");
       await buttonFor(panel, /^恢复默认值$/).click();
@@ -760,7 +762,9 @@ async function checkRestart(page) {
   );
   await buttonFor(page, /^Canvas$/).click();
   assert.equal(
-    await page.getByRole("switch").getAttribute("aria-checked"),
+    await page
+      .getByRole("switch", { name: /^(网格吸附|Snap to grid)$/ })
+      .getAttribute("aria-checked"),
     "true",
   );
   await buttonFor(page, /^Close settings$/).click();
@@ -788,15 +792,9 @@ async function checkRestart(page) {
   await page.mouse.move(start.x + 94, start.y + 60, { steps: 10 });
   await page.mouse.up();
   await waitForState(async () => {
-    // At 100% the viewport center is world (0, 0). React Flow snaps the top-left corner.
+    // The node starts at world (0, 0). Its center snaps from 34 to 44.
     const box = await note.boundingBox();
-    const x = box.x - start.x - start.width / 2;
-    const y = box.y - start.y - start.height / 2;
-    return (
-      Math.abs(box.x - start.x - 34) <= 11 &&
-      Math.abs(x % 22) < 1 &&
-      Math.abs(y % 22) < 1
-    );
+    return Math.abs(box.x - start.x - 44) < 1 && Math.abs(box.y - start.y) < 1;
   }, "drag did not snap to 22 px grid");
   await page.keyboard.press("Control+z");
   await waitForState(
@@ -854,7 +852,9 @@ async function checkReset(page) {
   );
   await buttonFor(page, /^画布$/).click();
   assert.equal(
-    await page.getByRole("switch").getAttribute("aria-checked"),
+    await page
+      .getByRole("switch", { name: /^(网格吸附|Snap to grid)$/ })
+      .getAttribute("aria-checked"),
     "false",
   );
   await buttonFor(page, /^关闭设置$/).click();
@@ -877,7 +877,9 @@ async function checkReset(page) {
     await buttonFor(page, /^设置$/).click();
     await buttonFor(page, /^画布$/).click();
     assert.equal(
-      await page.getByRole("switch").getAttribute("aria-checked"),
+      await page
+        .getByRole("switch", { name: /^(网格吸附|Snap to grid)$/ })
+        .getAttribute("aria-checked"),
       "false",
     );
     assert.equal(

@@ -1,3 +1,4 @@
+import { alignDrag, type Guides } from "./smartGuides";
 import { minZoom, maxZoom, parseZoom } from "./zoom";
 import { useLayoutEffect, useState, useRef, type PointerEvent } from "react";
 import {
@@ -9,6 +10,41 @@ import {
 import { viewportMemory } from "./viewport";
 import type { Editor } from "./Workspace";
 import type { Session } from "../workspace";
+function GuideOverlay({ guides }: { guides: Guides }) {
+  const { x, y, zoom } = useViewport();
+  return (
+    <svg
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        pointerEvents: "none",
+        zIndex: 4,
+        stroke: "var(--focus)",
+      }}
+    >
+      {guides.x !== undefined && (
+        <line
+          className="smart-guide"
+          x1={x + zoom * guides.x}
+          x2={x + zoom * guides.x}
+          y2="100%"
+        />
+      )}
+      {guides.y !== undefined && (
+        <line
+          className="smart-guide"
+          y1={y + zoom * guides.y}
+          y2={y + zoom * guides.y}
+          x2="100%"
+        />
+      )}
+    </svg>
+  );
+}
+
 type Props = { editor: Editor; session: Session };
 import { commands, useCommands, type Tool } from "./commands";
 import {
@@ -366,7 +402,29 @@ function CanvasView({ editor, session }: Props) {
     setTool("select");
   }
 
-  const [preview, setPreview] = useState<Map<string, Point>>();
+  const [preview, setPreview] = useState<{
+    positions: Map<string, Point>;
+    guides: Guides;
+  }>();
+  const drag = useRef<"active" | "cancelled" | undefined>(undefined);
+  useLayoutEffect(() => {
+    function cancel() {
+      if (drag.current !== "active") return;
+      drag.current = "cancelled";
+      setPreview(undefined);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") cancel();
+    }
+    window.addEventListener("keydown", escape, true);
+    window.addEventListener("pointercancel", cancel, true);
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.removeEventListener("keydown", escape, true);
+      window.removeEventListener("pointercancel", cancel, true);
+      window.removeEventListener("blur", cancel);
+    };
+  }, []);
   const [measured, setMeasured] = useState(new Map<string, Note["measured"]>());
   const [selected, setSelected] = useState(new Set<string>());
   const [editing, setEditing] = useState<string>();
@@ -510,7 +568,7 @@ function CanvasView({ editor, session }: Props) {
         baseline ?? measured,
       )
     : preview
-      ? groupMove(source, preview)
+      ? groupMove(source, preview.positions)
       : source;
   const collapsed = new Set(
     source.filter((n) => n.group?.collapsed).map((n) => n.id),
@@ -617,10 +675,11 @@ function CanvasView({ editor, session }: Props) {
   return (
     <>
       <ReactFlow<Note>
-        snapToGrid={preferences.snap}
+        snapToGrid={false}
         snapGrid={[22, 22]}
         paneDragThreshold={3}
         onPointerDownCapture={(event) => {
+          drag.current = undefined;
           if (
             resizing &&
             event.target instanceof Element &&
@@ -690,8 +749,51 @@ function CanvasView({ editor, session }: Props) {
           }
           // React Flow emits the entire selection again on release. Only that batch enters history.
           if (positions.size) {
-            setPreview(moving ? positions : undefined);
-            if (!moving) dispatch({ type: "move", positions });
+            if (drag.current === "cancelled") {
+              if (!moving) drag.current = undefined;
+              return;
+            }
+            if (moving) drag.current = "active";
+            // Expand rigid moves before measuring bounds. Keep direct IDs first for grid anchoring.
+            const expanded = new Map(positions);
+            if (drag.current) {
+              const moved = groupMove(source, positions);
+              const frames = new Set<string>();
+              for (const node of source) {
+                if (!positions.has(node.id)) continue;
+                if (node.group) frames.add(node.id);
+                else if (
+                  node.groupId &&
+                  source.some(
+                    (frame) =>
+                      frame.id === node.groupId &&
+                      frame.group?.kind === "ordinary",
+                  )
+                )
+                  frames.add(node.groupId);
+              }
+              for (const node of moved) {
+                if (
+                  frames.has(node.groupId ?? node.id) &&
+                  (!node.groupId || !collapsed.has(node.groupId))
+                )
+                  expanded.set(node.id, node.position);
+              }
+            }
+            const result = drag.current
+              ? alignDrag(
+                  notes,
+                  expanded,
+                  flow.getZoom(),
+                  preferences.smartGuides,
+                  preferences.snap,
+                )
+              : { positions, guides: {} };
+            setPreview(moving ? result : undefined);
+            if (!moving) {
+              drag.current = undefined;
+              dispatch({ type: "move", positions: result.positions });
+            }
           }
         }}
         onPaneClick={(event) => {
@@ -727,6 +829,7 @@ function CanvasView({ editor, session }: Props) {
             color="var(--dot)"
           />
         )}
+        {preview && <GuideOverlay guides={preview.guides} />}
         <ZoomPanel />
         <CanvasToolbar
           navigate={editor.navigate}

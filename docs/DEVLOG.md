@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-15 · Developer · T23/T24 P03/P05 联调
+
+22e9d23 合并 9ac2766。Canvas 展开刚性移动集合后交给 smartGuides 统一修正，预览和单次提交用相同位置。隐藏目标单测先失败后修复。smoke 按名称定位网格开关，按 T23 中心网格断言。t24.mjs 新增独立联动模式；原容器拖出 245 实际 249，改测吸附边界与拖回中心。类型、50 项单测、构建、smoke、T23 与联动专项通过，T24 中英文 100%/125% 及改动脚本 ESLint 复测通过。同步 TESTING、PROGRESS 和 CHANGELOG。未测安装包及物理高分屏，下一步独立窗口人工验收。回退前备份工作区，按第一父提交回退合并并恢复兼容备份。
+
 ## 2026-12-15 · Developer · T24 P05 节点分组
 
 基线 9e893d2。先登记并复现 groups.test.ts 三项失败。core 的 groups.ts、index.ts 处理单层组和整体命令，desktop 的 validation、nodeClipboard、Canvas、BackgroundMenu 和 canvas.css 接入历史校验、独立 ID、拖动预览和双语菜单。同步进度、设计、架构、测试计划与 CHANGELOG。
@@ -166,3 +170,9 @@ Alma 与开发成员在 apps/desktop 增加五类全局偏好与当前画布背�
 ## 2026-12-15 · T20–T22 用户验收通过
 
 用户确认 6110592 通过。Alma 将 develop 从 3edb7e3 快进至验收版本。仅补记 PROGRESS 和 DEVLOG，沿用 40 项单测、窗口回归及中英文 100% 和 125% 菜单专项结果，未重复运行。
+
+## 2026-12-15 · Developer · T23 P03 智能吸附
+
+- desktop 的 Canvas、smartGuides、preferences 和 Settings 接入中心坐标吸附与双语开关。组拖动可传全体节点、完整移动集合的原始世界坐标及缩放给 alignDrag。由同一处处理网格，避免二次取整。同步 DESIGN、PROGRESS 和 CHANGELOG。
+- 离线冻结安装、46 项单测（含 smartGuides.test.ts 的缩放边界、多选和网格）、类型、生产构建和变更代码 ESLint 通过。隔离 t23.mjs 中英文各测 100% 和 125%，中心吸附、Esc、松手清线、一次撤销、关闭吸附和设置窄窗通过。实际内容区分别为 320×200 和 322×202。
+- 未跑全量 smoke，多选由单测覆盖。逐帧扫描节点，大画布性能待测。集成时复验组拖动，回退本提交即可，无文档数据迁移。
