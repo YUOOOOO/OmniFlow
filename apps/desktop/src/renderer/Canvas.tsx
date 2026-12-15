@@ -1,5 +1,5 @@
 import { minZoom, maxZoom, parseZoom } from "./zoom";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState, useRef, type PointerEvent } from "react";
 import { copyNodes, hasClipboard, pasteNodes, setPastePoint } from "./nodeClipboard";
 import { viewportMemory } from "./viewport";
 import type { Editor } from "./Workspace";
@@ -45,9 +45,20 @@ function useLabels() {
         hint: "Double-click to edit · Drag to move",
       };
 }
+type SizePreview = {
+  id: string;
+  width: number;
+  height: number;
+  position: Point;
+};
 type Note = Node<
   {
     text: string;
+    width?: number;
+    height?: number;
+    position: Point;
+    preview: (value?: SizePreview) => void;
+    resize: (value?: SizePreview) => void;
     editing: boolean;
     edit: () => void;
     commit: (text: string, finished: boolean) => void;
@@ -55,10 +66,121 @@ type Note = Node<
   "note"
 >;
 
-function NoteView({ data }: NodeProps<Note>) {
+function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
+  const { zh } = usePreferences();
+  const { zoom } = useViewport();
+  const start = useRef<{
+    pointer: number;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    position: Point;
+    zoom: number;
+  } | null>(null);
+  function cancel() {
+    if (start.current) {
+      start.current = null;
+      data.preview();
+    }
+  }
+  function update(event: PointerEvent<HTMLButtonElement>, finish: boolean) {
+    const origin = start.current;
+    if (!origin || event.pointerId !== origin.pointer) return;
+    const width = Math.min(
+      16384,
+      Math.max(
+        180,
+        Math.round(origin.width + (event.clientX - origin.x) / origin.zoom),
+      ),
+    );
+    const height = Math.min(
+      16384,
+      Math.max(
+        110,
+        Math.round(origin.height + (event.clientY - origin.y) / origin.zoom),
+      ),
+    );
+    // React Flow positions notes by their centre. Keep the opposite corner fixed.
+    const value = {
+      id,
+      width,
+      height,
+      position: {
+        x: origin.position.x + (width - origin.width) / 2,
+        y: origin.position.y + (height - origin.height) / 2,
+      },
+    };
+    const changed = width !== origin.width || height !== origin.height;
+    if (!finish) data.preview(changed ? value : undefined);
+    else {
+      cancel();
+      if (changed) data.resize(value);
+    }
+  }
+  const resizeLabel = zh ? "调整尺寸" : "Resize";
+  return (
+    <>
+      <div
+        className="note-actions nodrag nopan"
+        style={{ transform: "translateX(-50%) scale(" + 1 / zoom + ")" }}
+        onDoubleClick={(e) => e.stopPropagation()}
+      >
+        <button onClick={data.edit}>{zh ? "编辑" : "Edit"}</button>
+        <button
+          disabled={!data.width && !data.height}
+          onClick={() => data.resize()}
+        >
+          {zh ? "恢复默认尺寸" : "Reset size"}
+        </button>
+      </div>
+      <button
+        className="note-resize nodrag nopan"
+        style={{ transform: "scale(" + 1 / zoom + ")" }}
+        title={resizeLabel}
+        aria-label={resizeLabel}
+        onDoubleClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => {
+          if (e.button !== 0 || start.current) return;
+          const note = e.currentTarget.parentElement!;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          start.current = {
+            pointer: e.pointerId,
+            x: e.clientX,
+            y: e.clientY,
+            width: note.offsetWidth,
+            height: note.offsetHeight,
+            zoom,
+            position: data.position,
+          };
+        }}
+        onPointerMove={(e) => update(e, false)}
+        onPointerUp={(e) => update(e, true)}
+        onPointerCancel={cancel}
+        onLostPointerCapture={cancel}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            cancel();
+          }
+        }}
+      />
+    </>
+  );
+}
+function NoteView({ data, id, selected }: NodeProps<Note>) {
   const labels = useLabels();
   return (
-    <div className="note" onDoubleClick={data.edit}>
+    <div
+      className="note"
+      data-fixed={data.height ? true : undefined}
+      style={{
+        width: data.width,
+        height: data.height,
+        boxSizing: data.width ? "border-box" : undefined,
+      }}
+      onDoubleClick={data.edit}
+    >
       {data.editing ? (
         <textarea
           autoFocus
@@ -81,6 +203,7 @@ function NoteView({ data }: NodeProps<Note>) {
         <div className="note-text">{data.text}</div>
       )}
       <small>{labels.hint}</small>
+      {selected && !data.editing && <SizeControls id={id} data={data} />}
     </div>
   );
 }
@@ -211,7 +334,6 @@ function CanvasView({ editor, session }: Props) {
   const [selected, setSelected] = useState(new Set<string>());
   const [editing, setEditing] = useState<string>();
   const [tool, setTool] = useState<Tool>("select");
-  const dragging = !!preview;
   const actions = useRef({ selected, nodes: history.current.nodes });
   useLayoutEffect(() => {
     actions.current = { selected, nodes: history.current.nodes };
@@ -271,22 +393,32 @@ function CanvasView({ editor, session }: Props) {
       dispose.forEach((remove) => remove());
     };
   }, [dispatch]);
-  const notes: Note[] = history.current.nodes.map(({ id, text, position }) => ({
-    id,
-    type: "note",
-    selected: selected.has(id),
-    measured: measured.get(id),
-    position: preview?.get(id) ?? position,
-    data: {
-      text,
-      editing: editing === id && measured.has(id),
-      edit: () => setEditing(id),
-      commit: (text, finished) => {
-        editor.edit(id, text, finished);
-        if (finished) setEditing(undefined);
+  const [size, setSize] = useState<SizePreview>();
+  const dragging = !!preview || !!size;
+  const notes: Note[] = history.current.nodes.map(
+    ({ id, text, position, width, height }) => ({
+      id,
+      type: "note",
+      selected: selected.has(id),
+      measured: measured.get(id),
+      position:
+        size?.id === id ? size.position : (preview?.get(id) ?? position),
+      data: {
+        text,
+        position,
+        width: size?.id === id ? size.width : width,
+        height: size?.id === id ? size.height : height,
+        preview: setSize,
+        resize: (value) => dispatch({ type: "resize", id, ...value }),
+        editing: editing === id && measured.has(id),
+        edit: () => setEditing(id),
+        commit: (text, finished) => {
+          editor.edit(id, text, finished);
+          if (finished) setEditing(undefined);
+        },
       },
-    },
-  }));
+    }),
+  );
   return (
     <>
       <ReactFlow<Note>
@@ -412,7 +544,7 @@ function CanvasView({ editor, session }: Props) {
           onEditAction={(action, point) => {
             if (action === "paste") setPastePoint(flow.screenToFlowPosition(point));
             commands.execute(action);
-          }
+          }}
           point={menu.point}
           node={!!menu.nodeId}
           primary={() =>
