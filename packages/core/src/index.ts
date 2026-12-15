@@ -1,7 +1,13 @@
 export * from "./commands";
 
 export type Point = Readonly<{ x: number; y: number }>;
-export type TextNode = Readonly<{ id: string; position: Point; text: string }>;
+export type TextNode = Readonly<{
+  id: string;
+  position: Point;
+  text: string;
+  width?: number;
+  height?: number;
+}>;
 export type TextCanvas = Readonly<{
   id: string;
   name: string;
@@ -14,11 +20,31 @@ export type TextHistory = Readonly<{
 }>;
 export type TextCommand =
   | { type: "add"; node: TextNode }
+  | {
+      type: "resize";
+      id: string;
+      width?: number;
+      height?: number;
+      position?: Point;
+    }
   | { type: "move"; positions: ReadonlyMap<string, Point> }
   | { type: "edit"; id: string; text: string }
   | { type: "rename"; name: string }
   | { type: "undo" | "redo" };
 
+export function validDimension(value: unknown) {
+  return (
+    value === undefined ||
+    (typeof value === "number" &&
+      Number.isFinite(value) &&
+      value > 0 &&
+      value <= 16384)
+  );
+}
+function validateSize(node: Pick<TextNode, "width" | "height">) {
+  if (!validDimension(node.width) || !validDimension(node.height))
+    throw new RangeError("Invalid node size");
+}
 function validatePosition(position: Point) {
   if (!Number.isFinite(position.x) || !Number.isFinite(position.y))
     throw new RangeError("Expected finite position");
@@ -60,9 +86,36 @@ export function applyTextCommand(
     case "add": {
       const { node } = command;
       validatePosition(node.position);
+      validateSize(node);
       if (!node.id.trim() || current.nodes.some((item) => item.id === node.id))
         throw new RangeError("Expected unique node ID");
       next = { ...current, nodes: [...current.nodes, node] };
+      break;
+    }
+    case "resize": {
+      const node = current.nodes.find((n) => n.id === command.id);
+      if (!node) throw new RangeError("Unknown node ID");
+      validateSize(command);
+      const { width, height, ...base } = node;
+      const position = command.position ?? node.position;
+      validatePosition(position);
+      if (
+        width === command.width &&
+        height === command.height &&
+        position.x === node.position.x &&
+        position.y === node.position.y
+      )
+        return history;
+      const resized = {
+        ...base,
+        position,
+        ...(command.width === undefined ? {} : { width: command.width }),
+        ...(command.height === undefined ? {} : { height: command.height }),
+      };
+      next = {
+        ...current,
+        nodes: current.nodes.map((n) => (n === node ? resized : n)),
+      };
       break;
     }
     case "move":

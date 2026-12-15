@@ -105,3 +105,65 @@ h1::before {
   opacity: 0.4;
   cursor: default;
 }
+
+.note {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.note[data-fixed] {
+  box-sizing: border-box;
+}
+.note[data-fixed] :is(.note-text, textarea) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.note small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.note-actions {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform-origin: bottom center;
+  display: flex;
+  white-space: nowrap;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--dot);
+  translate: 0 -6px;
+}
+.note-actions button {
+  cursor: pointer;
+  padding: 5px 9px;
+  border-radius: 6px;
+  color: var(--ink);
+  font-size: 13px;
+}
+.note-actions button:hover {
+  background: var(--hover);
+}
+.note-actions button:disabled {
+  color: var(--muted);
+  opacity: 0.65;
+  cursor: default;
+}
+.note-resize {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: var(--focus);
+  border: 2px solid var(--card);
+  cursor: nwse-resize;
+  touch-action: none;
+}

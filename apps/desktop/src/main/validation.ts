@@ -1,3 +1,4 @@
+import { validDimension } from "@omniflow/core";
 import {
   patterns,
   type Pattern,
@@ -93,7 +94,11 @@ export function validateDocument(
     for (const node of canvas.nodes) {
       check(
         record(node) &&
-          Object.keys(node).length === 3 &&
+          Object.keys(node).every((key) =>
+            ["id", "position", "text", "width", "height"].includes(key),
+          ) &&
+          validDimension(node.width) &&
+          validDimension(node.height) &&
           identifier(node.id) &&
           !ids.has(node.id) &&
           typeof node.text === "string",
