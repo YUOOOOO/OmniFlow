@@ -158,6 +158,22 @@ function CategoryContent({ category }: { category: Category }) {
               onClick={() => update({ snap: !preferences.snap })}
             />
           </SettingRow>
+          <SettingRow
+            label={zh ? "智能吸附" : "Smart guides"}
+            hint={
+              zh
+                ? "拖动时对齐节点边缘和中心，优先于网格。"
+                : "Align edges and centers before snapping to grid."
+            }
+          >
+            <button
+              className="setting-switch"
+              role="switch"
+              aria-label={zh ? "智能吸附" : "Smart guides"}
+              aria-checked={preferences.smartGuides}
+              onClick={() => update({ smartGuides: !preferences.smartGuides })}
+            />
+          </SettingRow>
         </>
       );
     case "operation":

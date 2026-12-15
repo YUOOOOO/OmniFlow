@@ -13,6 +13,7 @@ export type Preferences = {
   theme: "system" | "light" | "dark";
   background: Pattern;
   snap: boolean;
+  smartGuides: boolean;
   selection: "partial" | "full";
 };
 export const defaults: Preferences = {
@@ -20,6 +21,7 @@ export const defaults: Preferences = {
   theme: "system",
   background: "dots",
   snap: false,
+  smartGuides: true,
   selection: "partial",
 };
 const key = "omniflow.preferences.v1";
@@ -40,6 +42,7 @@ function load(): Preferences {
         (data.background === "grid" || data.background === "solid")
           ? data.background
           : defaults.background,
+      smartGuides: !("smartGuides" in data && data.smartGuides === false),
       snap: "snap" in data && data.snap === true,
       selection:
         "selection" in data && data.selection === "full"
