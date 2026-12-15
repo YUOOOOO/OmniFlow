@@ -778,6 +778,10 @@ async function checkRestart(page) {
   );
   const start = await note.boundingBox();
   await note.click({ button: "right" });
+  const nodeMenu = page.locator(".node-menu");
+  await nodeMenu.waitFor();
+  await page.keyboard.press("Escape");
+  await nodeMenu.waitFor({ state: "detached" });
   assert.equal(await page.locator(".background-menu").count(), 0);
   await page.mouse.move(start.x + 60, start.y + 60);
   await page.mouse.down();
@@ -805,8 +809,8 @@ async function checkRestart(page) {
     await page.mouse.move(box.x - 30, box.y - 30);
     await page.mouse.down();
     await page.mouse.move(
-      box.x + (full ? box.width + 10 : 6),
-      box.y + (full ? box.height + 10 : 6),
+      box.x + (full ? box.width + 30 : box.width / 2),
+      box.y + (full ? box.height + 30 : box.height / 2),
       { steps: 12 },
     );
     await page.mouse.up();

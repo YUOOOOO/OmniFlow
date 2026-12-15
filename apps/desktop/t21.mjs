@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { env } from "node:process";
 import electronPath from "electron";
 import { _electron as electron } from "playwright";
-const cwd = fileURLToPath(new URL(".", import.meta.url));
+const cwd = fileURLToPath(new globalThis.URL(".", import.meta.url));
 const profile = await mkdtemp(cwd + "t21-profile-");
 async function run(check) {
   const app = await electron.launch({
@@ -26,7 +26,7 @@ async function run(check) {
 async function size(page, width, height) {
   await page.waitForFunction(
     ([w, h]) => {
-      const rect = document.querySelector(".note").getBoundingClientRect();
+      const rect = globalThis.document.querySelector(".note").getBoundingClientRect();
       return Math.abs(rect.width - w) < 1 && Math.abs(rect.height - h) < 1;
     },
     [width, height],
@@ -68,7 +68,7 @@ try {
     await page.locator(".note-actions button").first().click();
     await note.locator("textarea").waitFor();
   });
-  console.log("T21 Electron passed");
+  globalThis.console.log("T21 Electron passed");
 } finally {
   await rm(profile, { recursive: true, force: true, maxRetries: 5 });
 }

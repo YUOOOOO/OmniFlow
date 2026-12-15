@@ -13,7 +13,7 @@ for (const lang of ["en-US", "zh-CN"]) {
   try {
     app = await electron.launch({
       executablePath: electronPath,
-      cwd: fileURLToPath(new URL(".", import.meta.url)),
+      cwd: fileURLToPath(new globalThis.URL(".", import.meta.url)),
       args: [
         ".",
         "--force-device-scale-factor=1",
@@ -28,7 +28,7 @@ for (const lang of ["en-US", "zh-CN"]) {
     if (!zh) {
       await page.waitForSelector(".note");
       await page.evaluate(() =>
-        localStorage.setItem(
+        globalThis.localStorage.setItem(
           "omniflow.preferences.v1",
           JSON.stringify({ language: "en" }),
         ),
@@ -103,7 +103,7 @@ for (const lang of ["en-US", "zh-CN"]) {
     await page
       .locator(".react-flow__background pattern path")
       .waitFor({ state: "attached" });
-    console.log("T22 passed", lang);
+    globalThis.console.log("T22 passed", lang);
   } finally {
     await app?.close();
     await rm(profile, { recursive: true, force: true, maxRetries: 5 });
