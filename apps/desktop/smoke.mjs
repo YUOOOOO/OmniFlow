@@ -887,9 +887,44 @@ async function checkReset(page) {
     "P09 reset persisted and malformed preferences recovered",
   );
 }
+async function view(page) {
+  return page.locator(".react-flow__viewport").evaluate((el) => {
+    const m = new globalThis.DOMMatrix(
+      globalThis.getComputedStyle(el).transform,
+    );
+    const { clientWidth, clientHeight } = el.closest(".react-flow");
+    return [(clientWidth / 2 - m.e) / m.a, (clientHeight / 2 - m.f) / m.a, m.a];
+  });
+}
+async function expectView(page, expected, label) {
+  try {
+    await waitForState(async () => {
+      const actual = await view(page);
+      return actual.every(
+        (v, i) => Math.abs(v - expected[i]) < (i === 2 ? 0.00001 : 0.01),
+      );
+    }, label);
+  } catch {
+    assert.fail(`${label} expected ${expected}, got ${await view(page)}`);
+  }
+}
+async function changeZoom(page, percent) {
+  await percentage(page).click();
+  await zoomInput(page).fill(String(percent));
+  await zoomInput(page).press("Enter");
+}
+let restartView;
 async function checkPersistence(page, app, window) {
   const open = () => buttonFor(page, /^工作区$/).click();
   const title = page.locator("button.canvas-name");
+  await expectView(page, [0, 0, 1], "T19 new canvas");
+  await page.mouse.move(150, 160);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(220, 195, { steps: 5 });
+  await page.mouse.up({ button: "middle" });
+  await changeZoom(page, 137);
+  const a = await view(page);
+  assert.ok(Math.abs(a[0]) > 10 && Math.abs(a[1]) > 10 && a[2] === 1.37);
   await title.dblclick();
   await page.locator("input.canvas-name").fill("新项目 A");
   await page.keyboard.press("Enter");
@@ -904,6 +939,12 @@ async function checkPersistence(page, app, window) {
   await open();
   await buttonFor(menu, /^新项目 A$/).click();
   await page.getByText("切换前末次输入", { exact: true }).waitFor();
+  await expectView(page, a, "T19 A→B→A");
+  await window.evaluate((w) => w.setContentSize(860, 640));
+  await page.waitForFunction(
+    () => globalThis.innerWidth === 860 && globalThis.innerHeight === 640,
+  );
+  await expectView(page, a, "T19 resized");
   const folder = join(profile, "local-project");
   await mkdir(folder);
   await app.evaluate(({ dialog }, path) => {
@@ -915,6 +956,16 @@ async function checkPersistence(page, app, window) {
   await open();
   await buttonFor(menu, /^新建工作区$/).click();
   await page.getByText("从一个想法开始", { exact: true }).waitFor();
+  await expectView(page, [0, 0, 1], "T19 new workspace");
+  await page.mouse.move(140, 150);
+  await page.mouse.down({ button: "middle" });
+  await page.mouse.move(190, 210, { steps: 5 });
+  await page.mouse.up({ button: "middle" });
+  await changeZoom(page, 85);
+  const local = await view(page);
+  assert.ok(
+    Math.abs(local[0]) > 10 && Math.abs(local[1]) > 10 && local[2] === 0.85,
+  );
   await page.locator(".note").dblclick();
   await page.locator("textarea").fill("本地工作区草稿");
   const path = join(folder, ".omniflow");
@@ -933,9 +984,11 @@ async function checkPersistence(page, app, window) {
   await open();
   await menu.getByRole("combobox").selectOption({ label: "默认工作区" });
   await page.getByText("切换前末次输入", { exact: true }).waitFor();
+  await expectView(page, a, "T19 default workspace");
   await open();
   await buttonFor(menu, /^打开工作区$/).click();
   await page.getByText("本地工作区草稿", { exact: true }).waitFor();
+  await expectView(page, local, "T19 reopened workspace");
   await page.keyboard.press("Control+z");
   await page.getByText("从一个想法开始", { exact: true }).waitFor();
   await page.keyboard.press("Control+y");
@@ -951,6 +1004,7 @@ async function run(phase) {
     executablePath: electronPath,
     args: [
       ".",
+      "--force-device-scale-factor=1",
       "--user-data-dir=" + profile,
       ...(env.SMOKE_LANG ? ["--lang=" + env.SMOKE_LANG] : []),
     ],
@@ -989,6 +1043,18 @@ async function run(phase) {
       await (expected ? restore : maximize).waitFor({ state: "visible" });
     };
     if (phase === "local") {
+      const size = await page.evaluate(() => [
+        globalThis.innerWidth,
+        globalThis.innerHeight,
+      ]);
+      assert.notDeepEqual(size, [860, 640]);
+      await expectView(page, restartView, "T19 immediate close and restart");
+      globalThis.console.log(
+        "T19 restored after immediate close",
+        await view(page),
+        "860×640 →",
+        size,
+      );
       await page.getByText("重启后可撤销", { exact: true }).waitFor();
       await page.keyboard.press("Control+z");
       await page.getByText("本地工作区草稿", { exact: true }).waitFor();
@@ -1038,6 +1104,11 @@ async function run(phase) {
     if (phase === "initial") {
       await page.locator(".note").first().dblclick();
       await page.locator("textarea").fill("关闭前末次输入");
+      await window.evaluate((w) => w.close());
+    } else if (phase === "reset") {
+      await changeZoom(page, 163);
+      restartView = await view(page);
+      assert.equal(restartView[2], 1.63);
       await window.evaluate((w) => w.close());
     } else await button(/^(关闭|Close)$/).click();
     await waitForState(

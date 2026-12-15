@@ -1,5 +1,6 @@
 import { minZoom, maxZoom, parseZoom } from "./zoom";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
+import { viewportMemory } from "./viewport";
 import type { Editor } from "./Workspace";
 import type { Session } from "../workspace";
 type Props = { editor: Editor; session: Session };
@@ -173,6 +174,25 @@ function CanvasView({ editor, session }: Props) {
   const { preferences, zh } = usePreferences();
   const { history, background: pattern } = session.document;
   const { dispatch, setPattern } = editor;
+  // Workspace keys this component by both IDs. The flow fills the content window.
+  const [memory] = useState(() =>
+    viewportMemory(
+      session.document.workspaceId,
+      session.document.canvasId,
+      () => window.localStorage,
+    ),
+  );
+  const [initial] = useState(() => memory.viewport(window));
+  useLayoutEffect(() => {
+    const resize = () => void flow.setViewport(memory.viewport(window));
+    window.addEventListener("resize", resize);
+    window.addEventListener("beforeunload", memory.flush);
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("beforeunload", memory.flush);
+      memory.flush();
+    };
+  }, [memory, flow.setViewport]);
 
   const [menu, setMenu] = useState<Point>();
 
@@ -224,7 +244,8 @@ function CanvasView({ editor, session }: Props) {
         nodes={notes}
         nodeTypes={nodeTypes}
         nodeOrigin={[0.5, 0.5]}
-        onInit={(flow) => void flow.setCenter(0, 0, { zoom: 1 })}
+        defaultViewport={initial}
+        onViewportChange={(viewport) => memory.move(viewport, window)}
         onNodesChange={(changes) => {
           const positions = new Map<string, Point>();
           let moving = false;

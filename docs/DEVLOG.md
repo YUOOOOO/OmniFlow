@@ -104,3 +104,10 @@ Alma 与开发成员在 apps/desktop 增加五类全局偏好与当前画布背�
 ## 2026-12-15 · T18 工作区持久化与缩放验收通过
 
 用户确认 337419c 通过。Alma 将 develop 从 f676bcf 快进到 337419c（含 39c5f00），仅补记 PROGRESS 和 DEVLOG。构建、26 项单测通过。默认 125% 显示缩放下右拖位移断言间歇失败，原因待查。另一次 T16 等待 1000×700 超时，实测原生内容区 1000×701，页面 1000×702。仅测试进程指定 --force-device-scale-factor=1 后，合并前后完整四轮 smoke 均通过。保留原断言，后续复核分数缩放。
+
+## 2026-12-15 · T19 P03/P07 本机视口记忆
+
+- Developer 在 feat/viewport-memory（942b5a2）先登记并添加 Electron 用例。旧版完整运行曾在框选处失败，隔离运行新场景确认切回期望 (−27, −109, 137%)，实际 (0, 0, 100%)。
+- 修改 desktop 的 Canvas.tsx 和 smoke.mjs，新增 viewport.ts 及 viewport.test.ts。按 ID 对保存世界中心和比例，切换与正常关闭刷新。同步 PRD、DESIGN、ARCHITECTURE、TESTING、PROGRESS、DEVLOG、CHANGELOG 和 README。没有新增依赖或工作区迁移。
+- Windows、Node 24.22.3、本地 bin 和离线 pnpm 10.28.2。ESLint、Prettier（自动行尾，均排除 .local）、类型检查、34/34 单测与生产构建通过。仅 smoke 指定设备比例 1，四个进程均退出 0。860×640 改到 163% 随即关闭，800×600 重启恢复 (−50, −60, 163%)，文档仍可撤销重做。
+- 未提交或推送。待复核原生 125% 显示。强制终止可能丢失未刷新的视口。回退本次代码、测试与文档即可，旧版本忽略本机视口键。
