@@ -16,7 +16,7 @@ for (const lang of ["en-US", "zh-CN"]) {
       cwd: fileURLToPath(new globalThis.URL(".", import.meta.url)),
       args: [
         ".",
-        "--force-device-scale-factor=1",
+        "--force-device-scale-factor=" + (env.DPR ?? "1"),
         "--user-data-dir=" + profile,
         "--lang=" + lang,
       ],
@@ -45,6 +45,14 @@ for (const lang of ["en-US", "zh-CN"]) {
       await menu.waitFor({ state: "detached" });
     };
     await notes.first().waitFor();
+    const resize = zh ? "调整尺寸" : "Resize";
+    const handles = page.locator(".note-resize");
+    await notes.first().click();
+    assert.equal(await page.locator(".note-actions, .note-resize").count(), 0);
+    assert.equal(
+      await page.evaluate(() => globalThis.devicePixelRatio),
+      Number(env.DPR ?? 1),
+    );
     await blank();
     await page.locator(".background-menu").waitFor();
     await menu.getByText(zh ? "添加文本" : "Add text").click();
@@ -63,11 +71,57 @@ for (const lang of ["en-US", "zh-CN"]) {
     assert.equal(await page.locator(".background-menu").count(), 0);
     assert.equal(await selected.count(), 1);
     assert.equal(await selected.filter({ hasText: "T22" }).count(), 0);
-    for (const name of zh ? ["复制", "剪切", "删除"] : ["Copy", "Cut", "Delete"]) {
-      assert.equal(await menu.getByRole("button", { name, exact: true }).count(), 1);
+    for (const name of zh
+      ? ["复制", "剪切", "删除"]
+      : ["Copy", "Cut", "Delete"]) {
+      assert.equal(
+        await menu.getByRole("button", { name, exact: true }).count(),
+        1,
+      );
     }
+    for (const label of [
+      resize,
+      zh ? "编辑文本" : "Edit text",
+      zh ? "恢复默认尺寸" : "Reset size",
+    ]) {
+      await menu.getByRole("button", { name: label, exact: true }).waitFor();
+    }
+    const margins = await menu.locator("button").evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const range = globalThis.document.createRange();
+        range.selectNodeContents(button);
+        const text = range.getBoundingClientRect(),
+          box = button.getBoundingClientRect();
+        return Math.min(
+          text.left - box.left,
+          box.right - text.right,
+          text.top - box.top,
+          box.bottom - text.bottom,
+        );
+      }),
+    );
+    globalThis.console.log(
+      lang,
+      env.DPR ?? 1,
+      "minimum text inset (CSS px)",
+      Math.min(...margins),
+    );
+    assert.ok(Math.min(...margins) >= 0);
     assert.doesNotMatch(await menu.innerText(), /Paste|粘贴/i);
     await escape();
+    for (const exit of [
+      () => page.keyboard.press("Escape"),
+      () => page.mouse.click(44, 320),
+      () => added.click(),
+      () => notes.first().dblclick(),
+    ]) {
+      await notes.first().click(right);
+      await menu.getByText(resize, { exact: true }).click();
+      await handles.waitFor();
+      await exit();
+      await handles.waitFor({ state: "detached" });
+    }
+    await input.press("Escape");
     await blankAtEdge();
     async function blankAtEdge() {
       const [width, height] = await page.evaluate(() => [
@@ -87,6 +141,11 @@ for (const lang of ["en-US", "zh-CN"]) {
     await added.click(right);
     await page.locator(".node-menu").waitFor();
     assert.equal(await selected.count(), 2);
+    assert.equal(await handles.count(), 0);
+    await menu.getByText(resize, { exact: true }).click();
+    await added.locator(".note-resize").waitFor();
+    assert.equal(await handles.count(), 1);
+    await added.click(right);
     await page.mouse.click(44, 320);
     await menu.waitFor({ state: "detached" });
     const before = await added.boundingBox();

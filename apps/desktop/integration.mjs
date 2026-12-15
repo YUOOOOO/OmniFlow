@@ -14,7 +14,7 @@ try {
     args: [
       ".",
       "--user-data-dir=" + profile,
-      "--force-device-scale-factor=1",
+      "--force-device-scale-factor=" + (env.DPR ?? "1"),
       "--lang=zh-CN",
     ],
     env: { ...env, ELECTRON_RENDERER_URL: "" },
@@ -36,6 +36,9 @@ try {
     await nodes.first().waitFor();
     await nodes.first().click();
     const note = nodes.locator(".note");
+    assert.equal(await page.locator(".note-resize").count(), 0);
+    await note.click({ button: "right" });
+    await page.getByText("调整尺寸").click();
     const before = await note.boundingBox();
     const handle = await note.locator(".note-resize").boundingBox();
     const x = handle.x + handle.width / 2;
@@ -43,12 +46,19 @@ try {
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x + 60, y + 40, { steps: 10 });
+    await page.waitForFunction(({ width, height }) => {
+      const box = globalThis.document
+        .querySelector(".note")
+        .getBoundingClientRect();
+      return box.width > width && box.height > height;
+    }, before);
     await page.mouse.up();
     const resized = await note.boundingBox();
     assert.ok(resized.width > before.width && resized.height > before.height);
     const source = await note.elementHandle();
     const right = { button: "right" };
-    const click = (scope, name) => scope.getByRole("button", { name, exact: true }).click();
+    const click = (scope, name) =>
+      scope.getByRole("button", { name, exact: true }).click();
     await note.click(right);
     await click(page.locator(".node-menu"), "复制");
     await click(page, "工作区");
@@ -56,6 +66,8 @@ try {
     // Each canvas starts with the same sample node ID.
     await page.waitForFunction((element) => !element.isConnected, source);
     await note.waitFor();
+    await note.click();
+    assert.equal(await page.locator(".note-resize").count(), 0);
     const target = await ids();
     assert.equal(target.length, 1);
     await page.mouse.click(140, 150, right);
@@ -71,7 +83,9 @@ try {
     await key("Control+z");
     await count(1);
     assert.deepEqual(await ids(), target);
-    globalThis.console.log("T20/T21/T22 resize, menu copy, cross-canvas paste and undo passed");
+    globalThis.console.log(
+      "T20/T21/T22 resize, menu copy, cross-canvas paste and undo passed",
+    );
   } finally {
     await app.close();
   }

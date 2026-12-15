@@ -25,7 +25,7 @@ export function BackgroundMenu({
   choose,
   close,
 }: MenuIntegration & {
-  node: boolean;
+  node: { resize: () => void; resetSize: (() => void) | undefined } | undefined;
   primary: () => void;
   selectAll: () => void;
   reset: () => void;
@@ -63,11 +63,12 @@ export function BackgroundMenu({
       menu.hidePopover();
     };
   }, [point]);
-  const action = (label: string, run: () => void) => (
+  const action = (label: string, run: (() => void) | undefined) => (
     <button
+      disabled={!run}
       onClick={() => {
         close();
-        run();
+        run?.();
       }}
     >
       {label}
@@ -94,6 +95,8 @@ export function BackgroundMenu({
         node ? (zh ? "编辑文本" : "Edit text") : zh ? "添加文本" : "Add text",
         primary,
       )}
+      {node && action(zh ? "调整尺寸" : "Resize", node.resize)}
+      {node && action(zh ? "恢复默认尺寸" : "Reset size", node.resetSize)}
       {node && edit("copy", zh ? "复制" : "Copy")}
       {node && edit("cut", zh ? "剪切" : "Cut")}
       {canPaste && edit("paste", zh ? "粘贴" : "Paste")}

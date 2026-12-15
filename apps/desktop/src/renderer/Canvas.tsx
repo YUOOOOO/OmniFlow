@@ -1,6 +1,11 @@
 import { minZoom, maxZoom, parseZoom } from "./zoom";
 import { useLayoutEffect, useState, useRef, type PointerEvent } from "react";
-import { copyNodes, hasClipboard, pasteNodes, setPastePoint } from "./nodeClipboard";
+import {
+  copyNodes,
+  hasClipboard,
+  pasteNodes,
+  setPastePoint,
+} from "./nodeClipboard";
 import { viewportMemory } from "./viewport";
 import type { Editor } from "./Workspace";
 import type { Session } from "../workspace";
@@ -59,6 +64,7 @@ type Note = Node<
     position: Point;
     preview: (value?: SizePreview) => void;
     resize: (value?: SizePreview) => void;
+    resizing: boolean;
     editing: boolean;
     edit: () => void;
     commit: (text: string, finished: boolean) => void;
@@ -120,52 +126,31 @@ function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
   }
   const resizeLabel = zh ? "调整尺寸" : "Resize";
   return (
-    <>
-      <div
-        className="note-actions nodrag nopan"
-        style={{ transform: "translateX(-50%) scale(" + 1 / zoom + ")" }}
-        onDoubleClick={(e) => e.stopPropagation()}
-      >
-        <button onClick={data.edit}>{zh ? "编辑" : "Edit"}</button>
-        <button
-          disabled={!data.width && !data.height}
-          onClick={() => data.resize()}
-        >
-          {zh ? "恢复默认尺寸" : "Reset size"}
-        </button>
-      </div>
-      <button
-        className="note-resize nodrag nopan"
-        style={{ transform: "scale(" + 1 / zoom + ")" }}
-        title={resizeLabel}
-        aria-label={resizeLabel}
-        onDoubleClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => {
-          if (e.button !== 0 || start.current) return;
-          const note = e.currentTarget.parentElement!;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          start.current = {
-            pointer: e.pointerId,
-            x: e.clientX,
-            y: e.clientY,
-            width: note.offsetWidth,
-            height: note.offsetHeight,
-            zoom,
-            position: data.position,
-          };
-        }}
-        onPointerMove={(e) => update(e, false)}
-        onPointerUp={(e) => update(e, true)}
-        onPointerCancel={cancel}
-        onLostPointerCapture={cancel}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            e.stopPropagation();
-            cancel();
-          }
-        }}
-      />
-    </>
+    <button
+      className="note-resize nodrag nopan"
+      style={{ transform: "scale(" + 1 / zoom + ")" }}
+      title={resizeLabel}
+      aria-label={resizeLabel}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => {
+        if (e.button !== 0 || start.current) return;
+        const note = e.currentTarget.parentElement!;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = {
+          pointer: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          width: note.offsetWidth,
+          height: note.offsetHeight,
+          zoom,
+          position: data.position,
+        };
+      }}
+      onPointerMove={(e) => update(e, false)}
+      onPointerUp={(e) => update(e, true)}
+      onPointerCancel={cancel}
+      onLostPointerCapture={cancel}
+    />
   );
 }
 function NoteView({ data, id, selected }: NodeProps<Note>) {
@@ -203,7 +188,9 @@ function NoteView({ data, id, selected }: NodeProps<Note>) {
         <div className="note-text">{data.text}</div>
       )}
       <small>{labels.hint}</small>
-      {selected && !data.editing && <SizeControls id={id} data={data} />}
+      {selected && data.resizing && !data.editing && (
+        <SizeControls id={id} data={data} />
+      )}
     </div>
   );
 }
@@ -394,6 +381,28 @@ function CanvasView({ editor, session }: Props) {
     };
   }, [dispatch]);
   const [size, setSize] = useState<SizePreview>();
+  const [resizing, setResizing] = useState<string>();
+  function exitResize() {
+    setResizing(undefined);
+    setSize(undefined);
+  }
+  useLayoutEffect(() => {
+    if (!resizing) return;
+    if (
+      editing ||
+      !selected.has(resizing) ||
+      selected.size !== 1 ||
+      !history.current.nodes.some((node) => node.id === resizing)
+    ) {
+      exitResize();
+      return;
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.isComposing) exitResize();
+    }
+    window.addEventListener("keydown", escape, true);
+    return () => window.removeEventListener("keydown", escape, true);
+  }, [resizing, editing, selected, history.current.nodes]);
   const dragging = !!preview || !!size;
   const notes: Note[] = history.current.nodes.map(
     ({ id, text, position, width, height }) => ({
@@ -410,6 +419,7 @@ function CanvasView({ editor, session }: Props) {
         height: size?.id === id ? size.height : height,
         preview: setSize,
         resize: (value) => dispatch({ type: "resize", id, ...value }),
+        resizing: resizing === id,
         editing: editing === id && measured.has(id),
         edit: () => setEditing(id),
         commit: (text, finished) => {
@@ -419,13 +429,20 @@ function CanvasView({ editor, session }: Props) {
       },
     }),
   );
+  const target = notes.find((node) => node.id === menu?.nodeId);
   return (
     <>
       <ReactFlow<Note>
         snapToGrid={preferences.snap}
         snapGrid={[22, 22]}
         paneDragThreshold={3}
-        onPointerDownCapture={() => {
+        onPointerDownCapture={(event) => {
+          if (
+            resizing &&
+            event.target instanceof Element &&
+            event.target.matches(".react-flow__pane")
+          )
+            exitResize();
           panned.current = false;
         }}
         onMoveStart={() => {
@@ -542,11 +559,26 @@ function CanvasView({ editor, session }: Props) {
         <BackgroundMenu
           canPaste={hasClipboard()}
           onEditAction={(action, point) => {
-            if (action === "paste") setPastePoint(flow.screenToFlowPosition(point));
+            if (action === "paste")
+              setPastePoint(flow.screenToFlowPosition(point));
             commands.execute(action);
           }}
           point={menu.point}
-          node={!!menu.nodeId}
+          node={
+            target && {
+              resize: () => {
+                setSelected(new Set([target.id]));
+                setResizing(target.id);
+              },
+              resetSize:
+                target.data.width || target.data.height
+                  ? () => {
+                      exitResize();
+                      target.data.resize();
+                    }
+                  : undefined,
+            }
+          }
           primary={() =>
             menu.nodeId ? setEditing(menu.nodeId) : addText(menu.point)
           }

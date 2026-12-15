@@ -10,7 +10,12 @@ async function run(check) {
   const app = await electron.launch({
     cwd,
     executablePath: electronPath,
-    args: [".", "--force-device-scale-factor=1", "--user-data-dir=" + profile],
+    args: [
+      ".",
+      "--lang=zh-CN",
+      "--force-device-scale-factor=" + (env.DPR ?? "1"),
+      "--user-data-dir=" + profile,
+    ],
     env: { ...env, ELECTRON_RENDERER_URL: "" },
   });
   try {
@@ -26,7 +31,9 @@ async function run(check) {
 async function size(page, width, height) {
   await page.waitForFunction(
     ([w, h]) => {
-      const rect = globalThis.document.querySelector(".note").getBoundingClientRect();
+      const rect = globalThis.document
+        .querySelector(".note")
+        .getBoundingClientRect();
       return Math.abs(rect.width - w) < 1 && Math.abs(rect.height - h) < 1;
     },
     [width, height],
@@ -46,6 +53,14 @@ try {
     const handle = page.locator(".note-resize");
     assert.equal(await handle.count(), 0);
     await note.click();
+    assert.deepEqual(
+      [await page.locator(".note-actions").count(), await handle.count()],
+      [0, 0],
+    );
+    await note.click({ button: "right" });
+    await page.getByText("恢复默认尺寸").waitFor();
+    assert.ok(await page.getByText("恢复默认尺寸").isDisabled());
+    await page.getByText("调整尺寸").click();
     await handle.waitFor();
     const box = await handle.boundingBox();
     const x = box.x + box.width / 2,
@@ -63,9 +78,12 @@ try {
   await run(async (page, note) => {
     await size(page, w + 50, h + 30);
     await note.click();
+    assert.equal(await page.locator(".note-resize").count(), 0);
+    await note.click({ button: "right" });
     await page.getByRole("button", { name: /恢复默认尺寸|Reset size/ }).click();
     await size(page, w, h);
-    await page.locator(".note-actions button").first().click();
+    await note.click({ button: "right" });
+    await page.getByText("编辑文本").click();
     await note.locator("textarea").waitFor();
   });
   globalThis.console.log("T21 Electron passed");
