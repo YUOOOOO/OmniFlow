@@ -44,7 +44,11 @@ export type TextCommand =
       height?: number;
       position?: Point;
     }
-  | { type: "move"; positions: ReadonlyMap<string, Point> }
+  | {
+      type: "move";
+      measured?: Measurements;
+      positions: ReadonlyMap<string, Point>;
+    }
   | { type: "edit"; id: string; text: string }
   | { type: "rename"; name: string }
   | { type: "undo" | "redo" };
@@ -184,7 +188,7 @@ export function applyTextCommand(
         throw new RangeError("Unknown node ID");
       const nodes =
         command.type === "move"
-          ? groupMove(current.nodes, command.positions)
+          ? groupMove(current.nodes, command.positions, command.measured)
           : current.nodes.map((n) =>
               n.id === command.id && command.text !== n.text
                 ? { ...n, text: command.text }

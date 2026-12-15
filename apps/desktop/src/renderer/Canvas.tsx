@@ -568,7 +568,7 @@ function CanvasView({ editor, session }: Props) {
         baseline ?? measured,
       )
     : preview
-      ? groupMove(source, preview.positions)
+      ? groupMove(source, preview.positions, measured, true)
       : source;
   const collapsed = new Set(
     source.filter((n) => n.group?.collapsed).map((n) => n.id),
@@ -757,7 +757,7 @@ function CanvasView({ editor, session }: Props) {
             // Expand rigid moves before measuring bounds. Keep direct IDs first for grid anchoring.
             const expanded = new Map(positions);
             if (drag.current) {
-              const moved = groupMove(source, positions);
+              const moved = groupMove(source, positions, measured, true);
               const frames = new Set<string>();
               for (const node of source) {
                 if (!positions.has(node.id)) continue;
@@ -792,7 +792,7 @@ function CanvasView({ editor, session }: Props) {
             setPreview(moving ? result : undefined);
             if (!moving) {
               drag.current = undefined;
-              dispatch({ type: "move", positions: result.positions });
+              dispatch({ type: "move", positions: result.positions, measured });
             }
           }
         }}

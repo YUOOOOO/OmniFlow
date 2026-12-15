@@ -135,6 +135,8 @@ export function changeGroup(nodes: readonly TextNode[], c: GroupCommand) {
 export function groupMove(
   nodes: readonly TextNode[],
   positions: ReadonlyMap<string, Point>,
+  measured?: Measurements,
+  preview = false,
 ) {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const deltas = new Map<string, Point>();
@@ -157,7 +159,7 @@ export function groupMove(
         !deltas.has(n.id),
     )
     .reverse();
-  return nodes.map((n) => {
+  const result = nodes.map((n) => {
     const d = deltas.get(n.groupId ?? n.id);
     const position = d
       ? { x: n.position.x + d.x, y: n.position.y + d.y }
@@ -176,6 +178,91 @@ export function groupMove(
     );
     return member(moved, target?.id);
   });
+  if (preview) return result;
+  // Resolve all ownership against the original frames before growing any of them.
+  const frames = new Map(containers.map((f) => [f.id, f]));
+  const incoming = (n: TextNode) =>
+    n.groupId && n.groupId !== byId.get(n.id)?.groupId;
+  const occupied = new Map<string, TextNode[]>();
+  for (const [index, n] of result.entries()) {
+    if (!n.groupId || !incoming(n)) continue;
+    const frame = frames.get(n.groupId)!;
+    const fixed =
+      occupied.get(frame.id) ??
+      result.filter((m) => m.groupId === frame.id && !incoming(m));
+    const placement = placeMember(frame, n, fixed, measured);
+    if (!placement) return nodes.slice();
+    result[index] = placement.node;
+    fixed.push(placement.node);
+    occupied.set(frame.id, fixed);
+    frames.set(frame.id, placement.frame);
+  }
+  return result.map((n) => frames.get(n.id) ?? n);
+}
+
+function placeMember(
+  frame: TextNode,
+  node: TextNode,
+  fixed: TextNode[],
+  measured?: Measurements,
+) {
+  const { width, height } = dimensions(node, measured);
+  const left = frame.position.x - frame.width! / 2;
+  const right = left + frame.width!;
+  const top = frame.position.y - frame.height! / 2;
+  const bottom = top + frame.height!;
+  const padX = width / 2 + 24,
+    padY = height / 2 + 24;
+  const header = height / 2 + 52;
+  const p = node.position;
+  // The nearest feasible centre lies on the requested axes or obstacle edges.
+  const xs = new Set([p.x, left + padX, right - padX]);
+  const ys = new Set([p.y, top + header, bottom - padY]);
+  const blocked = fixed.map((m) => {
+    const size = dimensions(m, measured);
+    const dx = size.width / 2 + padX,
+      dy = size.height / 2 + padY;
+    const { x, y } = m.position;
+    xs.add(x + dx).add(x - dx);
+    ys.add(y + dy).add(y - dy);
+    return { x, y, dx, dy };
+  });
+  let best: { node: TextNode; frame: TextNode } | undefined;
+  let distance = Infinity,
+    growing = true;
+  for (const x of xs)
+    for (const y of ys) {
+      const l = Math.min(left, x - padX),
+        r = Math.max(right, x + padX);
+      const t = Math.min(top, y - header),
+        b = Math.max(bottom, y + padY);
+      if (r - l > 16384 || b - t > 16384) continue;
+      const grow = l < left || r > right || t < top || b > bottom;
+      const d = (x - p.x) ** 2 + (y - p.y) ** 2;
+      if ((grow && !growing) || (grow === growing && d >= distance)) continue;
+      if (
+        blocked.some(
+          (o) =>
+            Math.abs(x - o.x) < o.dx - 1e-8 && Math.abs(y - o.y) < o.dy - 1e-8,
+        )
+      )
+        continue;
+      best = {
+        node: { ...node, position: { x, y } },
+        frame: grow
+          ? {
+              ...frame,
+              position: { x: (l + r) / 2, y: (t + b) / 2 },
+              width: r - l,
+              height: b - t,
+            }
+          : frame,
+      };
+      if (!d) return best;
+      growing = grow;
+      distance = d;
+    }
+  return best;
 }
 export function scaleGroup(
   nodes: readonly TextNode[],

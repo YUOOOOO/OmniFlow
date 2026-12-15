@@ -204,9 +204,67 @@ for (const dpr of [1, 1.25])
       await title().click(right);
       await choose("展开", "Expand");
 
-      const insideY = container.y + (container.height - outside.height) / 2;
+      const viewportWidth = await page.evaluate(() => globalThis.innerWidth);
+      await page.mouse.click(viewportWidth - 90, 135, right);
+      await choose("添加文本", "Add text");
+      await page.locator("textarea").fill("Second");
+      await key("Escape");
+      const second = () => notes().filter({ hasText: "Second" });
+      const origin = await second().boundingBox();
+      const insideY = start.y;
       await drag(child, 0, insideY - outside.y);
-      assert.ok(Math.abs((await child.boundingBox()).y - insideY) < 2);
+      const resident = await notes().first().boundingBox();
+      const first = await child.boundingBox();
+      const initial = await frame().boundingBox();
+      await drag(
+        second(),
+        outside.x + outside.width / 2 - origin.x - origin.width / 2,
+        insideY + outside.height / 2 - origin.y - origin.height / 2,
+      );
+      const placed = await second().boundingBox();
+      const grown = await frame().boundingBox();
+      const overlap = (a, b) =>
+        Math.max(
+          0,
+          Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x),
+        ) *
+        Math.max(
+          0,
+          Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y),
+        );
+      const area = overlap(first, placed);
+      globalThis.console.log({ initial, grown, area, first, placed });
+      assert.equal(area, 0);
+      assert.ok(resident.y - first.y - first.height >= 23);
+      assert.ok(placed.y - grown.y >= 51);
+      assert.deepEqual(await notes().first().boundingBox(), resident);
+      assert.deepEqual(await child.boundingBox(), first);
+      assert.ok(grown.width > initial.width || grown.height > initial.height);
+      await app.close();
+      await launch();
+      await second().waitFor();
+      assert.deepEqual(await second().boundingBox(), placed);
+      assert.deepEqual(await frame().boundingBox(), grown);
+      await key("Control+z");
+      await page.waitForFunction((expected) => {
+        const rect = globalThis.document
+          .querySelector(".group-frame")
+          ?.getBoundingClientRect();
+        return (
+          rect &&
+          Object.entries(expected).every(([key, value]) => rect[key] === value)
+        );
+      }, initial);
+      assert.deepEqual(await frame().boundingBox(), initial);
+      assert.deepEqual(await second().boundingBox(), origin);
+      await title().click(right);
+      await choose("折叠", "Collapse");
+      assert.equal(await notes().count(), 1);
+      await second().waitFor();
+      await key("Control+z");
+      await second().click();
+      await key("Delete");
+      await second().waitFor({ state: "detached" });
 
       await title().click(right);
       await choose("折叠", "Collapse");

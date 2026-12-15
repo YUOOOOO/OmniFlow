@@ -55,6 +55,48 @@ it("moves and scales ordinary members once and ungroups without losing content",
     history.current,
   );
 });
+it("keeps existing centres and grows once on a conflicting drop", () => {
+  const g = create("container");
+  const h = apply(g, {
+    type: "move",
+    positions: new Map([["c", { x: 0, y: 0 }]]),
+  });
+  const [a, b, c, frame] = h.current.nodes;
+  expect([a, b]).toEqual(g.current.nodes.slice(0, 2));
+  expect(Math.abs(c.position.y)).toBe(144);
+  expect(frame.height).toBe(340);
+  expect(apply(h, { type: "undo" }).current).toEqual(g.current);
+});
+it("reserves measured batch slots and keeps a free drop unchanged", () => {
+  const g = create("container");
+  const extra = apply(g, {
+    type: "add",
+    node: { id: "d", text: "d", position: { x: 800, y: 0 } },
+  });
+  const p = { x: 150, y: 0 };
+  const h = apply(extra, {
+    type: "move",
+    positions: new Map([["d", p]]),
+    measured: new Map([["d", { width: 48, height: 80 }]]),
+  });
+  expect(h.current.nodes.find((n) => n.id === "d")).toMatchObject({
+    position: p,
+    groupId: "g",
+  });
+  expect(h.current.nodes[3]).toEqual(g.current.nodes[3]);
+  const batch = apply(extra, {
+    type: "move",
+    positions: new Map([
+      ["c", p],
+      ["d", p],
+    ]),
+    measured: new Map([["d", { width: 48, height: 80 }]]),
+  });
+  const [, , c, , d] = batch.current.nodes;
+  expect([c.groupId, d.groupId]).toEqual(["g", "g"]);
+  expect(Math.abs(c.position.y - d.position.y)).toBeGreaterThanOrEqual(124);
+  expect(apply(batch, { type: "undo" }).current).toEqual(extra.current);
+});
 it("drop, leave and collapse preserve contents and one undo step", () => {
   const g = create("container");
   const inside = apply(g, {
