@@ -1,5 +1,11 @@
 # OmniFlow 开发日志
 
+## 2026-12-15 · Codex · T24-drop P05 容器松手结算
+
+基于 477318d。groups.test.ts 先复现 4 项失败：预览框 548×196 变为 570×284、跨框提前改归属、同组松手仍重叠。groups.ts 分离位移与落点处理，按起拖显示框批量判定，再避让、扩缩。Canvas.tsx 固定测量快照，和 canvas.css 一起移除提前高亮。首次专项发现旧布局吸附横移 4，改为同组无重叠保留落点。同步 DESIGN、ARCHITECTURE、TESTING、PROGRESS、CHANGELOG。
+
+类型、构建、Vitest 排除 **/out/**（10 文件 60 项）通过。Chromium Headless Shell 1219 映射构建资源、模拟工作区，DPR 1 和 1.25 一致。左上拖时四边差（左上右下，CSS px）由 (−32,−74,0,0) 变为全零；五种手势各采三帧，两框始终全零。松手后才扩 (−32,−74,0,0)，上留白 52，距标题 18。同组间距 24，跨框源左 +300、目标下 +144，真拖出源左 +300。释放保存一次，Ctrl+Z 恢复；Esc 零写入。未运行弹窗自动化或真实数据库重启，待人工桌面验收。回退可 revert 本次提交，不涉及数据迁移。
+
 ## 2026-12-15 · Developer · T24 P05 标题留白
 
 基于 ee33e6f。groups.test.ts 复现组内上移和拖入预览顶部 −36，调整大小 −38；旧框显示补齐后吸附到 y=−132 仍误脱组。groups.ts、index.ts、Canvas.tsx 复用成员外缘，按手势前边界判归属，扩框与操作一起撤销，重开仅投影。同步 DESIGN、PROGRESS、CHANGELOG。

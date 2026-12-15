@@ -201,14 +201,17 @@ export function groupMove(
     if (owner && (owner === id || !deltas.has(owner)))
       deltas.set(owner, { x: p.x - n.position.x, y: p.y - n.position.y });
   }
-  const containers = nodes
-    .filter(
-      (n) =>
-        n.group?.kind === "container" &&
-        !n.group.collapsed &&
-        !deltas.has(n.id),
-    )
-    .reverse();
+  const containers = preview
+    ? []
+    : nodes
+        .filter(
+          (n) =>
+            n.group?.kind === "container" &&
+            !n.group.collapsed &&
+            !deltas.has(n.id),
+        )
+        .reverse();
+  const pending = new Set<string>();
   const result = nodes.map((n) => {
     const d = deltas.get(n.groupId ?? n.id);
     const position = d
@@ -220,30 +223,27 @@ export function groupMove(
     )
       return n;
     const moved = { ...n, position };
-    if (d) return moved;
+    if (preview || d) return moved;
     const target = containers.find(
       (f) =>
         Math.abs(position.x - f.position.x) <= f.width! / 2 &&
         Math.abs(position.y - f.position.y) <= f.height! / 2,
     );
+    if (target) pending.add(n.id);
     return member(moved, target?.id);
   });
-  const affected = new Set<string>();
-  for (const n of result)
-    if (n.groupId && n !== byId.get(n.id)) affected.add(n.groupId);
-  if (preview) return paddedContainers(result, measured, affected);
-  // Resolve all ownership against the original frames before growing any of them.
+  if (preview) return result;
+  // Classify the whole batch before placement. Moving siblings vacate their old slots.
   const frames = new Map(containers.map((f) => [f.id, f]));
-  const incoming = (n: TextNode) =>
-    n.groupId && n.groupId !== byId.get(n.id)?.groupId;
   const occupied = new Map<string, TextNode[]>();
   for (const [index, n] of result.entries()) {
-    if (!n.groupId || !incoming(n)) continue;
+    if (!n.groupId || !pending.has(n.id)) continue;
     const frame = frames.get(n.groupId)!;
     const fixed =
       occupied.get(frame.id) ??
-      result.filter((m) => m.groupId === frame.id && !incoming(m));
-    const placement = placeMember(frame, n, fixed, measured);
+      result.filter((m) => m.groupId === frame.id && !pending.has(m.id));
+    const sameGroup = byId.get(n.id)?.groupId === frame.id;
+    const placement = placeMember(frame, n, fixed, measured, sameGroup);
     if (!placement) return original.slice();
     result[index] = placement.node;
     fixed.push(placement.node);
@@ -273,12 +273,10 @@ export function groupMove(
     if (bounds.width > 16384 || bounds.height > 16384) return original.slice();
     frames.set(id, { ...frame, ...bounds });
   }
-  const fitted = paddedContainers(
-    result.map((n) => frames.get(n.id) ?? n),
-    measured,
-    affected,
-  );
-  const changed = fitted.map((n, i) => (n === nodes[i] ? original[i] : n));
+  const changed = result.map((node, i) => {
+    const next = frames.get(node.id) ?? node;
+    return next === nodes[i] ? original[i] : next;
+  });
   return changed.some((n) => n.group && (n.width! > 16384 || n.height! > 16384))
     ? original.slice()
     : changed;
@@ -288,7 +286,8 @@ function placeMember(
   frame: TextNode,
   node: TextNode,
   fixed: TextNode[],
-  measured?: Measurements,
+  measured: Measurements | undefined,
+  sameGroup: boolean,
 ) {
   const { width, height } = dimensions(node, measured);
   const left = frame.position.x - frame.width! / 2;
@@ -311,6 +310,14 @@ function placeMember(
     ys.add(y + dy).add(y - dy);
     return { x, y, dx, dy };
   });
+  // Do not nudge a snapped sibling just because an old layout has tighter gaps.
+  const overlaps = (x: number, y: number, gap: number) =>
+    blocked.some(
+      (o) =>
+        Math.abs(x - o.x) < o.dx - 24 + gap - 1e-8 &&
+        Math.abs(y - o.y) < o.dy - 24 + gap - 1e-8,
+    );
+  const keepDrop = sameGroup && !overlaps(p.x, p.y, 0);
   let best: { node: TextNode; frame: TextNode } | undefined;
   let distance = Infinity,
     growing = true;
@@ -324,13 +331,7 @@ function placeMember(
       const grow = l < left || r > right || t < top || b > bottom;
       const d = (x - p.x) ** 2 + (y - p.y) ** 2;
       if ((grow && !growing) || (grow === growing && d >= distance)) continue;
-      if (
-        blocked.some(
-          (o) =>
-            Math.abs(x - o.x) < o.dx - 1e-8 && Math.abs(y - o.y) < o.dy - 1e-8,
-        )
-      )
-        continue;
+      if (!(keepDrop && !d) && overlaps(x, y, 24)) continue;
       best = {
         node: { ...node, position: { x, y } },
         frame: grow

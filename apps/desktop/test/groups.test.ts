@@ -48,7 +48,7 @@ function checkPadding(nodes: readonly TextNode[]) {
   }
 }
 it.each(["a", "c"])(
-  "protects the title during preview and drop of %s",
+  "freezes ownership and frame during preview and pads on drop of %s",
   (id) => {
     const g = create("container");
     const positions = new Map([[id, { x: -22, y: -88 }]]);
@@ -58,7 +58,13 @@ it.each(["a", "c"])(
     if (id === "a")
       expect(h.current.nodes[0].position).toEqual(positions.get(id));
     checkPadding(h.current.nodes);
-    checkPadding(groupMove(g.current.nodes, positions, undefined, true));
+    const preview = groupMove(g.current.nodes, positions, undefined, true);
+    expect(preview[3]).toEqual(g.current.nodes[3]);
+    const index = id === "a" ? 0 : 2;
+    expect(preview[index]).toEqual({
+      ...g.current.nodes[index],
+      position: positions.get(id),
+    });
     expect(apply(h, { type: "undo" }).current).toEqual(g.current);
   },
 );
@@ -97,6 +103,16 @@ const create = (kind: "ordinary" | "container") =>
     ids: new Set(["a", "b"]),
     text: "Group",
   });
+it("avoids a stationary sibling only on release, skipping the moving node's old slot", () => {
+  const g = create("container");
+  const positions = new Map([["a", { x: 300, y: 0 }]]);
+  const preview = groupMove(g.current.nodes, positions, undefined, true);
+  expect(preview[0].position).toEqual(preview[1].position);
+  const h = apply(g, { type: "move", positions });
+  expect(h.current.nodes[0].position).toEqual({ x: 76, y: 0 });
+  expect(h.current.nodes[1]).toEqual(g.current.nodes[1]);
+  expect(apply(h, { type: "undo" }).current).toEqual(g.current);
+});
 it("refits diagonal departures without moving survivors in one history step", () => {
   const diagonal = apply(history, {
     type: "move",
@@ -150,10 +166,14 @@ it("shrinks an emptied batch at the original top left and fits transfers", () =>
     text: "Other",
     ids: new Set(["c"]),
   });
-  const moved = apply(two, {
-    type: "move",
-    positions: new Map([["b", { x: 600, y: 0 }]]),
+  const positions = new Map([["b", { x: 600, y: 0 }]]);
+  const preview = groupMove(two.current.nodes, positions, undefined, true);
+  expect(preview[1]).toMatchObject({
+    groupId: "g",
+    position: { x: 600, y: 0 },
   });
+  expect(preview.slice(3)).toEqual(two.current.nodes.slice(3));
+  const moved = apply(two, { type: "move", positions });
   expect(moved.current.nodes[3].width).toBe(248);
   expect(moved.current.nodes[1].groupId).toBe("other");
   expect(moved.current.nodes[4].height).toBe(340);

@@ -102,7 +102,6 @@ type SizePreview = {
 type Note = Node<
   {
     group?: Group;
-    drop?: boolean;
     text: string;
     width?: number;
     height?: number;
@@ -204,9 +203,7 @@ function NoteView({ data, id, selected }: NodeProps<Note>) {
   if (data.group)
     return (
       <div
-        className={
-          "group-frame " + data.group.background + (data.drop ? " drop" : "")
-        }
+        className={"group-frame " + data.group.background}
         style={{
           width: data.group.collapsed ? 220 : data.width,
           height: data.group.collapsed ? 44 : data.height,
@@ -403,14 +400,17 @@ function CanvasView({ editor, session }: Props) {
     setTool("select");
   }
 
+  const [measured, setMeasured] = useState(new Map<string, Note["measured"]>());
+  // ResizeObserver replaces this map. Keep the first sample through the release batch.
   const [preview, setPreview] = useState<{
+    measured: typeof measured;
     positions: Map<string, Point>;
     guides: Guides;
   }>();
-  const drag = useRef<"active" | "cancelled" | undefined>(undefined);
+  const drag = useRef<typeof measured | "cancelled" | undefined>(undefined);
   useLayoutEffect(() => {
     function cancel() {
-      if (drag.current !== "active") return;
+      if (!drag.current || drag.current === "cancelled") return;
       drag.current = "cancelled";
       setPreview(undefined);
     }
@@ -426,7 +426,6 @@ function CanvasView({ editor, session }: Props) {
       window.removeEventListener("blur", cancel);
     };
   }, []);
-  const [measured, setMeasured] = useState(new Map<string, Note["measured"]>());
   const [selected, setSelected] = useState(new Set<string>());
   const [editing, setEditing] = useState<string>();
   const [tool, setTool] = useState<Tool>("select");
@@ -557,7 +556,8 @@ function CanvasView({ editor, session }: Props) {
     return () => window.removeEventListener("keydown", escape, true);
   }, [resizing, editing, selected, history.current.nodes]);
   const dragging = !!preview || !!size;
-  const source = paddedContainers(history.current.nodes, baseline ?? measured);
+  const geometry = preview?.measured ?? baseline ?? measured;
+  const source = paddedContainers(history.current.nodes, geometry);
   const frame = size && source.find((n) => n.id === size.id && n.group);
   const displayed = frame
     ? scaleGroup(
@@ -574,17 +574,10 @@ function CanvasView({ editor, session }: Props) {
           baseline ?? measured,
         )
       : preview
-        ? groupMove(source, preview.positions, measured, true)
+        ? groupMove(source, preview.positions, geometry, true)
         : source;
   const collapsed = new Set(
     source.filter((n) => n.group?.collapsed).map((n) => n.id),
-  );
-  const drops = new Set(
-    preview
-      ? displayed
-          .filter((n, i) => n.groupId !== source[i].groupId)
-          .map((n) => n.groupId)
-      : [],
   );
   const notes: Note[] = displayed
     .filter((n) => !n.groupId || !collapsed.has(n.groupId))
@@ -593,11 +586,10 @@ function CanvasView({ editor, session }: Props) {
       id,
       type: "note",
       selected: selected.has(id),
-      measured: measured.get(id),
+      measured: (preview?.measured ?? measured).get(id),
       position,
       data: {
         group,
-        drop: drops.has(id),
         text,
         position,
         width,
@@ -759,11 +751,12 @@ function CanvasView({ editor, session }: Props) {
               if (!moving) drag.current = undefined;
               return;
             }
-            if (moving) drag.current = "active";
+            if (moving) drag.current ??= measured;
+            const sizes = drag.current ?? measured;
             // Expand rigid moves before measuring bounds. Keep direct IDs first for grid anchoring.
             const expanded = new Map(positions);
             if (drag.current) {
-              const moved = groupMove(source, positions, measured, true);
+              const moved = groupMove(source, positions, sizes, true);
               const frames = new Set<string>();
               for (const node of source) {
                 if (!positions.has(node.id)) continue;
@@ -795,10 +788,14 @@ function CanvasView({ editor, session }: Props) {
                   preferences.snap,
                 )
               : { positions, guides: {} };
-            setPreview(moving ? result : undefined);
+            setPreview(moving ? { ...result, measured: sizes } : undefined);
             if (!moving) {
               drag.current = undefined;
-              dispatch({ type: "move", positions: result.positions, measured });
+              dispatch({
+                type: "move",
+                positions: result.positions,
+                measured: sizes,
+              });
             }
           }
         }}
