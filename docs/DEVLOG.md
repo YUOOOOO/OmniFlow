@@ -115,3 +115,10 @@ Alma 与开发成员在 apps/desktop 增加五类全局偏好与当前画布背�
 ## 2026-12-15 · T19 视口记忆验收通过
 
 用户确认 7608fd2 通过。Alma 将 develop 从 942b5a2 快进至验收版本，核对代码一致，仅更新 PROGRESS 和 DEVLOG。沿用 34 项单测及四轮 Electron 回归结果，未重复运行。
+
+## 2026-12-15 · T20 P04 节点剪贴板
+
+- Developer：core 的 index.ts 和 commands.ts 新增批量历史与删除键识别；desktop 的 Canvas.tsx 和 nodeClipboard.ts 注册 copy、cut、paste、delete，沿用编辑器保存。整组深拷贝，仅替换 ID 和坐标。同步 PROGRESS、CHANGELOG。
+- 菜单可查询 hasClipboard()，用 setPastePoint(point) 指定下一次粘贴的世界坐标左上角，undefined 取消。默认每次偏移 24。仅当前渲染进程共享，不改系统剪贴板和存储格式。T21 增加字段时仍需同步主进程校验。
+- 离线冻结安装，含 nodeClipboard.test.ts 的 37 项单测、类型、生产构建、变更代码 ESLint 与独立 t20.mjs 真实 Electron 通过；隔离 profile 验证多选剪切、跨画布独立 ID、删空、撤销重做与输入优先。未跑全量 smoke，按专项范围保持原脚本不变。
+- 本地提交，待菜单和 T21 联调；回退本次提交即可，无数据迁移。

@@ -17,6 +17,10 @@ export function normalizeShortcut(value: string): string | undefined {
     if (!flag || flags.has(flag)) return;
     flags.add(flag);
   }
+  const named = ["Delete", "Backspace"].find(
+    (name) => name.toUpperCase() === key,
+  );
+  if (named) return [...modifiers.filter((m) => flags.has(m)), named].join("+");
   const index = shifted.indexOf(key);
   if (key.length === 1 && index >= 0) {
     key = plain[index];

@@ -15,6 +15,7 @@
 | T17 P02/P08/P09 自定义快捷键 | Alma、Developer | 60f65c5 用户验收通过 | 桌面设置、画布、命令注册与 SDK、测试、文档 | 格式、lint、类型、18 项单测、构建和三次独立 Electron 启动通过。不同键盘布局未专项验证。 |
 | T18 P03 缩放验收反馈 | Alma、Developer | 337419c 用户验收通过 | desktop 画布、样式、中英文、单测、smoke 和文档 | 已合入 develop。125% 显示缩放下的窗口尺寸和右拖测试问题详见 DEVLOG。 |
 | T18 P01/P02/P04/P06/P09 本地工作区持久化 | Alma、Codex | 用户验收通过 | desktop 主进程、preload、画布与导航、临时库和 Electron 测试、文档 | 39c5f00 随 337419c 合入 develop。26 项单测和 100% 显示缩放下四轮窗口回归通过。 |
+| T20 P04 节点剪贴板 | Developer | 技术验收通过 | core 历史和快捷键、desktop 画布、单测与 t20.mjs | 37 项单测、类型、构建与隔离 Electron 通过，待菜单联调 |
 | T19 P03/P07 视口记忆 | Alma、Developer | 7608fd2 用户验收通过，已合入 develop | desktop 画布、视图存储、单测、smoke 和文档 | 34 项单测及四轮 Electron 回归通过。覆盖跨工作区、异尺寸重启与立即关闭。 |
 
 ## 接手提示

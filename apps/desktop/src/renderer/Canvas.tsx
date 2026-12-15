@@ -1,5 +1,6 @@
 import { minZoom, maxZoom, parseZoom } from "./zoom";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState, useRef } from "react";
+import { copyNodes, pasteNodes, setPastePoint } from "./nodeClipboard";
 import { viewportMemory } from "./viewport";
 import type { Editor } from "./Workspace";
 import type { Session } from "../workspace";
@@ -202,6 +203,65 @@ function CanvasView({ editor, session }: Props) {
   const [editing, setEditing] = useState<string>();
   const [tool, setTool] = useState<Tool>("select");
   const dragging = !!preview;
+  const actions = useRef({ selected, nodes: history.current.nodes });
+  useLayoutEffect(() => {
+    actions.current = { selected, nodes: history.current.nodes };
+  }, [selected, history.current.nodes]);
+  useLayoutEffect(() => {
+    function change(mode: "copy" | "cut" | "delete") {
+      const { nodes, selected } = actions.current;
+      const batch = nodes.filter((node) => selected.has(node.id));
+      if (!batch.length) return;
+      if (mode !== "delete") copyNodes(batch);
+      if (mode !== "copy") {
+        dispatch({ type: "remove", ids: selected });
+        setSelected(new Set());
+        setEditing(undefined);
+      }
+    }
+    function paste() {
+      const nodes = pasteNodes();
+      if (!nodes.length) return;
+      dispatch({ type: "paste", nodes });
+      setSelected(new Set(nodes.map((node) => node.id)));
+      setEditing(undefined);
+      setTool("select");
+    }
+    const dispose = [
+      commands.register({
+        id: "copy",
+        name: { zh: "复制节点", en: "Copy nodes" },
+        category: "edit",
+        defaults: ["Ctrl+C"],
+        run: () => change("copy"),
+      }),
+      commands.register({
+        id: "cut",
+        name: { zh: "剪切节点", en: "Cut nodes" },
+        category: "edit",
+        defaults: ["Ctrl+X"],
+        run: () => change("cut"),
+      }),
+      commands.register({
+        id: "paste",
+        name: { zh: "粘贴节点", en: "Paste nodes" },
+        category: "edit",
+        defaults: ["Ctrl+V"],
+        run: paste,
+      }),
+      commands.register({
+        id: "delete",
+        name: { zh: "删除节点", en: "Delete nodes" },
+        category: "edit",
+        defaults: ["Delete", "Backspace"],
+        run: () => change("delete"),
+      }),
+    ];
+    return () => {
+      setPastePoint(undefined);
+      dispose.forEach((remove) => remove());
+    };
+  }, [dispatch]);
   const notes: Note[] = history.current.nodes.map(({ id, text, position }) => ({
     id,
     type: "note",

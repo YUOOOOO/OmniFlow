@@ -13,6 +13,8 @@ export type TextHistory = Readonly<{
   future: readonly TextCanvas[];
 }>;
 export type TextCommand =
+  | { type: "paste"; nodes: readonly TextNode[] }
+  | { type: "remove"; ids: ReadonlySet<string> }
   | { type: "add"; node: TextNode }
   | { type: "move"; positions: ReadonlyMap<string, Point> }
   | { type: "edit"; id: string; text: string }
@@ -57,12 +59,24 @@ export function applyTextCommand(
       next = { ...current, name };
       break;
     }
+    case "remove": {
+      const nodes = current.nodes.filter((node) => !command.ids.has(node.id));
+      if (nodes.length === current.nodes.length) return history;
+      next = { ...current, nodes };
+      break;
+    }
+    case "paste":
     case "add": {
-      const { node } = command;
-      validatePosition(node.position);
-      if (!node.id.trim() || current.nodes.some((item) => item.id === node.id))
-        throw new RangeError("Expected unique node ID");
-      next = { ...current, nodes: [...current.nodes, node] };
+      const batch = command.type === "add" ? [command.node] : command.nodes;
+      if (!batch.length) return history;
+      const ids = new Set(current.nodes.map((node) => node.id));
+      for (const node of batch) {
+        validatePosition(node.position);
+        if (!node.id.trim() || ids.has(node.id))
+          throw new RangeError("Expected unique node ID");
+        ids.add(node.id);
+      }
+      next = { ...current, nodes: [...current.nodes, ...batch] };
       break;
     }
     case "move":
