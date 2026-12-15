@@ -1,5 +1,11 @@
 # OmniFlow 开发日志
 
+## 2026-12-15 · Developer · T24 P05 标题留白
+
+基于 ee33e6f。groups.test.ts 复现组内上移和拖入预览顶部 −36，调整大小 −38；旧框显示补齐后吸附到 y=−132 仍误脱组。groups.ts、index.ts、Canvas.tsx 复用成员外缘，按手势前边界判归属，扩框与操作一起撤销，重开仅投影。同步 DESIGN、PROGRESS、CHANGELOG。
+
+类型、构建、变更代码 ESLint、Vitest 排除 **/out/** 59 项通过。Chromium Headless Shell 首次 file 加载超时，改为本地映射构建资源、模拟工作区桥。DPR 1/1.25 下 330×115 卡片重开、上拖 70、释放，顶部均 52.25 CSS px，标题交叠均 0。组缩放为几何断言；未跑弹窗脚本或真实数据库重启，待人工桌面复验。
+
 ## 2026-12-15 · Developer · T24 P05 容器拖出收框
 
 基于 7d4b082，groups.test.ts 对角拖出红测实得 848×396，应为 248×196。groups.ts 原先只扩框，现复用建组边界，吸附、归属、避让完成后一次收框。单测覆盖负坐标、批量移空、跨框、实测多成员和撤销重做。同步 PROGRESS、DESIGN、CHANGELOG。

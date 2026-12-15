@@ -60,6 +60,7 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import {
+  paddedContainers,
   groupMove,
   scaleGroup,
   groupSelection,
@@ -556,7 +557,7 @@ function CanvasView({ editor, session }: Props) {
     return () => window.removeEventListener("keydown", escape, true);
   }, [resizing, editing, selected, history.current.nodes]);
   const dragging = !!preview || !!size;
-  const source = history.current.nodes;
+  const source = paddedContainers(history.current.nodes, baseline ?? measured);
   const frame = size && source.find((n) => n.id === size.id && n.group);
   const displayed = frame
     ? scaleGroup(
@@ -567,9 +568,14 @@ function CanvasView({ editor, session }: Props) {
         size.position,
         baseline ?? measured,
       )
-    : preview
-      ? groupMove(source, preview.positions, measured, true)
-      : source;
+    : size
+      ? paddedContainers(
+          source.map((n) => (n.id === size.id ? { ...n, ...size } : n)),
+          baseline ?? measured,
+        )
+      : preview
+        ? groupMove(source, preview.positions, measured, true)
+        : source;
   const collapsed = new Set(
     source.filter((n) => n.group?.collapsed).map((n) => n.id),
   );
@@ -588,14 +594,14 @@ function CanvasView({ editor, session }: Props) {
       type: "note",
       selected: selected.has(id),
       measured: measured.get(id),
-      position: size?.id === id ? size.position : position,
+      position,
       data: {
         group,
         drop: drops.has(id),
         text,
         position,
-        width: size?.id === id ? size.width : width,
-        height: size?.id === id ? size.height : height,
+        width,
+        height,
         preview: (value) => {
           setBaseline((previous) =>
             value ? (previous ?? measured) : undefined,

@@ -1,5 +1,6 @@
 import {
   changeGroup,
+  paddedContainers,
   groupMove,
   groupSelection,
   scaleGroup,
@@ -139,7 +140,9 @@ export function applyTextCommand(
       break;
     }
     case "resize": {
-      const node = current.nodes.find((n) => n.id === command.id);
+      const node = paddedContainers(current.nodes, command.measured).find(
+        (n) => n.id === command.id,
+      );
       if (!node) throw new RangeError("Unknown node ID");
       validateSize(command);
       const { width, height, ...base } = node;
@@ -173,9 +176,16 @@ export function applyTextCommand(
         ...(command.width === undefined ? {} : { width: command.width }),
         ...(command.height === undefined ? {} : { height: command.height }),
       };
+      const nodes = current.nodes.map((n) => (n === node ? resized : n));
+      // Reset removes fixed dimensions; the observer still reports the old box.
+      const measured = new Map(command.measured);
+      if (command.width === undefined && command.height === undefined)
+        measured.delete(node.id);
       next = {
         ...current,
-        nodes: current.nodes.map((n) => (n === node ? resized : n)),
+        nodes: node.groupId
+          ? paddedContainers(nodes, measured, new Set([node.groupId]))
+          : nodes,
       };
       break;
     }
@@ -199,6 +209,11 @@ export function applyTextCommand(
       break;
     }
   }
+  if (
+    command.type === "resize" &&
+    next.nodes.some((n) => n.group && (n.width! > 16384 || n.height! > 16384))
+  )
+    return history;
   if (!validGroups(next.nodes)) throw new RangeError("Invalid group");
   for (const n of next.nodes) {
     validateSize(n);

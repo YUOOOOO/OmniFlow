@@ -97,6 +97,45 @@ function memberBounds(children: readonly TextNode[], measured?: Measurements) {
   };
 }
 
+// Expand only deficient sides. Keep the document immutable when projecting old layouts.
+export function paddedContainers(
+  nodes: readonly TextNode[],
+  measured?: Measurements,
+  only?: ReadonlySet<string>,
+) {
+  const children = new Map<string, TextNode[]>();
+  for (const n of nodes) {
+    if (!n.groupId || (only && !only.has(n.groupId))) continue;
+    const list = children.get(n.groupId) ?? [];
+    list.push(n);
+    children.set(n.groupId, list);
+  }
+  return nodes.map((f) => {
+    const members = children.get(f.id);
+    if (!members || f.group?.kind !== "container" || f.group.collapsed)
+      return f;
+    const b = memberBounds(members, measured);
+    const dx = b.position.x - f.position.x,
+      dy = b.position.y - f.position.y;
+    const dw = (b.width - f.width!) / 2,
+      dh = (b.height - f.height!) / 2;
+    const left = Math.max(0, dw - dx),
+      right = Math.max(0, dw + dx);
+    const top = Math.max(0, dh - dy),
+      bottom = Math.max(0, dh + dy);
+    if (Math.max(left, right, top, bottom) < 1e-8) return f;
+    return {
+      ...f,
+      width: f.width! + left + right,
+      height: f.height! + top + bottom,
+      position: {
+        x: f.position.x + (right - left) / 2,
+        y: f.position.y + (bottom - top) / 2,
+      },
+    };
+  });
+}
+
 export function changeGroup(nodes: readonly TextNode[], c: GroupCommand) {
   if (c.type === "group") {
     const children = nodes.filter((n) => c.ids.has(n.id));
@@ -146,6 +185,9 @@ export function groupMove(
   measured?: Measurements,
   preview = false,
 ) {
+  // Use the same pre-drag frame as the renderer, never the growing preview.
+  const original = nodes;
+  nodes = paddedContainers(nodes, measured);
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const deltas = new Map<string, Point>();
   for (const [id, p] of positions) {
@@ -186,7 +228,10 @@ export function groupMove(
     );
     return member(moved, target?.id);
   });
-  if (preview) return result;
+  const affected = new Set<string>();
+  for (const n of result)
+    if (n.groupId && n !== byId.get(n.id)) affected.add(n.groupId);
+  if (preview) return paddedContainers(result, measured, affected);
   // Resolve all ownership against the original frames before growing any of them.
   const frames = new Map(containers.map((f) => [f.id, f]));
   const incoming = (n: TextNode) =>
@@ -199,7 +244,7 @@ export function groupMove(
       occupied.get(frame.id) ??
       result.filter((m) => m.groupId === frame.id && !incoming(m));
     const placement = placeMember(frame, n, fixed, measured);
-    if (!placement) return nodes.slice();
+    if (!placement) return original.slice();
     result[index] = placement.node;
     fixed.push(placement.node);
     occupied.set(frame.id, fixed);
@@ -225,10 +270,18 @@ export function groupMove(
             y: frame.position.y - (frame.height! - 110) / 2,
           },
         };
-    if (bounds.width > 16384 || bounds.height > 16384) return nodes.slice();
+    if (bounds.width > 16384 || bounds.height > 16384) return original.slice();
     frames.set(id, { ...frame, ...bounds });
   }
-  return result.map((n) => frames.get(n.id) ?? n);
+  const fitted = paddedContainers(
+    result.map((n) => frames.get(n.id) ?? n),
+    measured,
+    affected,
+  );
+  const changed = fitted.map((n, i) => (n === nodes[i] ? original[i] : n));
+  return changed.some((n) => n.group && (n.width! > 16384 || n.height! > 16384))
+    ? original.slice()
+    : changed;
 }
 
 function placeMember(
@@ -305,7 +358,7 @@ export function scaleGroup(
 ) {
   const sx = width / frame.width!,
     sy = height / frame.height!;
-  return nodes.map((n) => {
+  const scaled = nodes.map((n) => {
     if (n.id === frame.id) return { ...n, width, height, position };
     if (n.groupId !== frame.id) return n;
     const size = dimensions(n, measured);
@@ -319,4 +372,5 @@ export function scaleGroup(
       height: size.height * sy,
     };
   });
+  return paddedContainers(scaled, measured, new Set([frame.id]));
 }

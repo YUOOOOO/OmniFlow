@@ -1,7 +1,79 @@
 import { expect, it } from "vitest";
-import { applyTextCommand as apply, type TextHistory } from "@omniflow/core";
+import {
+  applyTextCommand as apply,
+  groupMove,
+  paddedContainers,
+  type TextNode,
+  type TextHistory,
+} from "@omniflow/core";
 import { validateDocument } from "../src/main/validation";
 import { copyNodes, pasteNodes } from "../src/renderer/nodeClipboard";
+import { alignDrag } from "../src/renderer/smartGuides";
+it("uses the reopened measured frame for snapping, but never its live expansion for exit", () => {
+  const g = create("container");
+  const nodes = g.current.nodes.map((n) =>
+    n.id === "a"
+      ? { id: n.id, text: n.text, groupId: "g", position: { x: 0, y: -88 } }
+      : n,
+  );
+  const measured = new Map([["a", { width: 360, height: 160 }]]);
+  const shown = paddedContainers(nodes, measured);
+  expect(shown[3].position.y - shown[3].height! / 2).toBe(-220);
+  expect(nodes[3]).toBe(g.current.nodes[3]);
+  const { positions } = alignDrag(
+    shown,
+    new Map([["a", { x: 0, y: -139 }]]),
+    1,
+    false,
+    true,
+  );
+  const moved = groupMove(nodes, positions, measured);
+  expect(moved[0]).toMatchObject({ groupId: "g", position: { x: 0, y: -132 } });
+  expect(moved[3].position.y - moved[3].height! / 2).toBe(-264);
+  expect(
+    groupMove(nodes, new Map([["a", { x: 0, y: -221 }]]), measured)[0].groupId,
+  ).toBeUndefined();
+});
+
+function checkPadding(nodes: readonly TextNode[]) {
+  const f = nodes.find((n) => n.id === "g")!;
+  for (const n of nodes.filter((n) => n.groupId === f.id)) {
+    const dx = n.position.x - f.position.x,
+      dy = n.position.y - f.position.y;
+    const x = (f.width! - (n.width ?? 330)) / 2,
+      y = (f.height! - (n.height ?? 120)) / 2;
+    expect(y + dy).toBeGreaterThanOrEqual(52);
+    expect(y - dy).toBeGreaterThanOrEqual(24);
+    expect(x - Math.abs(dx)).toBeGreaterThanOrEqual(24);
+  }
+}
+it.each(["a", "c"])(
+  "protects the title during preview and drop of %s",
+  (id) => {
+    const g = create("container");
+    const positions = new Map([[id, { x: -22, y: -88 }]]);
+    const h = apply(g, { type: "move", positions });
+    expect(h.current.nodes[1]).toEqual(g.current.nodes[1]);
+    expect(h.current.nodes.find((n) => n.id === id)?.groupId).toBe("g");
+    if (id === "a")
+      expect(h.current.nodes[0].position).toEqual(positions.get(id));
+    checkPadding(h.current.nodes);
+    checkPadding(groupMove(g.current.nodes, positions, undefined, true));
+    expect(apply(h, { type: "undo" }).current).toEqual(g.current);
+  },
+);
+it("keeps padding on resize, reset and group shrink", () => {
+  const g = create("container");
+  for (const change of [
+    { id: "a", width: 400, height: 300 },
+    { id: "a" },
+    { id: "g", width: 274, height: 120 },
+  ]) {
+    const h = apply(g, { type: "resize", ...change });
+    checkPadding(h.current.nodes);
+    expect(apply(h, { type: "undo" }).current).toEqual(g.current);
+  }
+});
 const history: TextHistory = {
   past: [],
   future: [],
