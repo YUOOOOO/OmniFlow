@@ -1,5 +1,11 @@
 # OmniFlow 开发日志
 
+## 2026-12-15 · Codex · T24-drop P05 审查修复
+
+核对 e1eb1f6 后，groups.test.ts 复现两项：混合拖动间距 10 而非 24，小卡落入空框保存宽 180、显示宽 220。groups.ts 仅对原同组双方保留紧凑落点，落定后按显示规则校正目标框，再检查上限。两项修复均经独立复审通过。同步 DESIGN、PROGRESS、CHANGELOG。
+
+系统临时盘满时一次 Vitest 未执行，改用 D 盘临时目录。最终类型、ESLint、Prettier、构建、Vitest 排除 **/out/**（10 文件 62 项）通过。无头双 DPR 复测前述五场景，另测跨框靠边释放目标右 +80、下 +144，整组平移 (20,140) 成员等距，均可一次撤销。未做弹窗自动化和真实数据库重开，待桌面人工验收。回退按逆序 revert 本次修复及 e1eb1f6。
+
 ## 2026-12-15 · Codex · T24-drop P05 容器松手结算
 
 基于 477318d。groups.test.ts 先复现 4 项失败：预览框 548×196 变为 570×284、跨框提前改归属、同组松手仍重叠。groups.ts 分离位移与落点处理，按起拖显示框批量判定，再避让、扩缩。Canvas.tsx 固定测量快照，和 canvas.css 一起移除提前高亮。首次专项发现旧布局吸附横移 4，改为同组无重叠保留落点。同步 DESIGN、ARCHITECTURE、TESTING、PROGRESS、CHANGELOG。

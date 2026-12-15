@@ -242,8 +242,7 @@ export function groupMove(
     const fixed =
       occupied.get(frame.id) ??
       result.filter((m) => m.groupId === frame.id && !pending.has(m.id));
-    const sameGroup = byId.get(n.id)?.groupId === frame.id;
-    const placement = placeMember(frame, n, fixed, measured, sameGroup);
+    const placement = placeMember(frame, n, fixed, measured, byId);
     if (!placement) return original.slice();
     result[index] = placement.node;
     fixed.push(placement.node);
@@ -273,10 +272,13 @@ export function groupMove(
     if (bounds.width > 16384 || bounds.height > 16384) return original.slice();
     frames.set(id, { ...frame, ...bounds });
   }
-  const changed = result.map((node, i) => {
-    const next = frames.get(node.id) ?? node;
-    return next === nodes[i] ? original[i] : next;
-  });
+  // Apply the same minimum bounds as the renderer, including small cards.
+  const fitted = paddedContainers(
+    result.map((n) => frames.get(n.id) ?? n),
+    measured,
+    new Set(occupied.keys()),
+  );
+  const changed = fitted.map((n, i) => (n === nodes[i] ? original[i] : n));
   return changed.some((n) => n.group && (n.width! > 16384 || n.height! > 16384))
     ? original.slice()
     : changed;
@@ -287,7 +289,7 @@ function placeMember(
   node: TextNode,
   fixed: TextNode[],
   measured: Measurements | undefined,
-  sameGroup: boolean,
+  before: ReadonlyMap<string, TextNode>,
 ) {
   const { width, height } = dimensions(node, measured);
   const left = frame.position.x - frame.width! / 2;
@@ -301,6 +303,7 @@ function placeMember(
   // The nearest feasible centre lies on the requested axes or obstacle edges.
   const xs = new Set([p.x, left + padX, right - padX]);
   const ys = new Set([p.y, top + header, bottom - padY]);
+  const sameGroup = before.get(node.id)?.groupId === frame.id;
   const blocked = fixed.map((m) => {
     const size = dimensions(m, measured);
     const dx = size.width / 2 + padX,
@@ -308,16 +311,9 @@ function placeMember(
     const { x, y } = m.position;
     xs.add(x + dx).add(x - dx);
     ys.add(y + dy).add(y - dy);
-    return { x, y, dx, dy };
+    const sibling = sameGroup && before.get(m.id)?.groupId === frame.id;
+    return { x, y, dx, dy, sibling };
   });
-  // Do not nudge a snapped sibling just because an old layout has tighter gaps.
-  const overlaps = (x: number, y: number, gap: number) =>
-    blocked.some(
-      (o) =>
-        Math.abs(x - o.x) < o.dx - 24 + gap - 1e-8 &&
-        Math.abs(y - o.y) < o.dy - 24 + gap - 1e-8,
-    );
-  const keepDrop = sameGroup && !overlaps(p.x, p.y, 0);
   let best: { node: TextNode; frame: TextNode } | undefined;
   let distance = Infinity,
     growing = true;
@@ -331,7 +327,17 @@ function placeMember(
       const grow = l < left || r > right || t < top || b > bottom;
       const d = (x - p.x) ** 2 + (y - p.y) ** 2;
       if ((grow && !growing) || (grow === growing && d >= distance)) continue;
-      if (!(keepDrop && !d) && overlaps(x, y, 24)) continue;
+      if (
+        blocked.some((o) => {
+          // Only existing siblings may keep a tight, non-overlapping snapped drop.
+          const allowance = !d && o.sibling ? 24 : 0;
+          return (
+            Math.abs(x - o.x) < o.dx - allowance - 1e-8 &&
+            Math.abs(y - o.y) < o.dy - allowance - 1e-8
+          );
+        })
+      )
+        continue;
       best = {
         node: { ...node, position: { x, y } },
         frame: grow

@@ -323,3 +323,34 @@ it("accepts legacy snapshots and rejects dangling, recursive and malformed group
     ).toThrow();
   }
 });
+
+it("keeps the incoming gap when a sibling is placed later in a mixed drag", () => {
+  const [a, b, c, frame] = create("container").current.nodes;
+  const nodes = [
+    { ...c, position: { x: -210, y: 0 } },
+    a,
+    { ...b, position: { x: 500, y: 0 } },
+    frame,
+  ];
+  const [incoming, sibling] = groupMove(
+    nodes,
+    new Map([
+      ["c", { x: 20, y: 0 }],
+      ["a", { x: 230, y: 0 }],
+    ]),
+  );
+  expect(incoming.groupId).toBe("g");
+  expect(sibling.position.x - incoming.position.x).toBe(224);
+});
+it("persists the visible minimum frame on a small drop into an empty container", () => {
+  const [, , c, frame] = create("container").current.nodes;
+  const nodes = [
+    { ...c, width: 48, height: 80 },
+    { ...frame, width: 180, height: 110, position: { x: 0, y: 0 } },
+  ];
+  const dropped = groupMove(nodes, new Map([["c", { x: 40, y: 0 }]]));
+  expect(dropped[0].groupId).toBe("g");
+  expect(dropped).toEqual(paddedContainers(dropped));
+  const moved = groupMove(dropped, new Map([["c", { x: 0, y: 0 }]]));
+  expect(moved[1]).toEqual(dropped[1]);
+});
