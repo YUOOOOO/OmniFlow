@@ -1,0 +1,111 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { env } from "node:process";
+import { fileURLToPath } from "node:url";
+import electronPath from "electron";
+import { _electron as electron } from "playwright";
+
+for (const lang of ["en-US", "zh-CN"]) {
+  const profile = await mkdtemp(join(tmpdir(), "omniflow-t22-"));
+  let app;
+  try {
+    app = await electron.launch({
+      executablePath: electronPath,
+      cwd: fileURLToPath(new URL(".", import.meta.url)),
+      args: [
+        ".",
+        "--force-device-scale-factor=1",
+        "--user-data-dir=" + profile,
+        "--lang=" + lang,
+      ],
+      env: { ...env, ELECTRON_RENDERER_URL: "" },
+    });
+    const page = await app.firstWindow();
+    page.setDefaultTimeout(5000);
+    const zh = lang === "zh-CN";
+    if (!zh) {
+      await page.waitForSelector(".note");
+      await page.evaluate(() =>
+        localStorage.setItem(
+          "omniflow.preferences.v1",
+          JSON.stringify({ language: "en" }),
+        ),
+      );
+      await page.reload();
+    }
+    const right = { button: "right" };
+    const blank = () => page.mouse.click(160, 140, right);
+    const menu = page.locator(".context-menu");
+    const notes = page.locator(".react-flow__node");
+    const selected = page.locator(".react-flow__node.selected");
+    const escape = async () => {
+      await page.keyboard.press("Escape");
+      await menu.waitFor({ state: "detached" });
+    };
+    await notes.first().waitFor();
+    await blank();
+    await page.locator(".background-menu").waitFor();
+    await menu.getByText(zh ? "添加文本" : "Add text").click();
+    const input = page.locator("textarea");
+    await input.fill("T22");
+    await input.click(right);
+    assert.equal(await menu.count(), 0);
+    assert.equal(await input.inputValue(), "T22");
+    await input.press("Escape");
+    const added = notes.filter({ hasText: "T22" });
+    const box = await added.boundingBox();
+    assert.ok(Math.abs(box.x + box.width / 2 - 160) < 23);
+    assert.ok(Math.abs(box.y + box.height / 2 - 140) < 23);
+    await notes.first().click(right);
+    await page.locator(".node-menu").waitFor();
+    assert.equal(await page.locator(".background-menu").count(), 0);
+    assert.equal(await selected.count(), 1);
+    assert.equal(await selected.filter({ hasText: "T22" }).count(), 0);
+    assert.doesNotMatch(
+      await menu.innerText(),
+      /Copy|Paste|Cut|Delete|复制|粘贴|剪切|删除/i,
+    );
+    await escape();
+    await blankAtEdge();
+    async function blankAtEdge() {
+      const [width, height] = await page.evaluate(() => [
+        globalThis.innerWidth,
+        globalThis.innerHeight,
+      ]);
+      await page.mouse.click(width - 4, height - 4, right);
+      const bounds = await menu.boundingBox();
+      assert.ok(
+        bounds.x >= 0 &&
+          bounds.y >= 0 &&
+          bounds.x + bounds.width <= width &&
+          bounds.y + bounds.height <= height,
+      );
+    }
+    await menu.getByText(zh ? "全选" : "Select all").click();
+    await added.click(right);
+    await page.locator(".node-menu").waitFor();
+    assert.equal(await selected.count(), 2);
+    await page.mouse.click(44, 320);
+    await menu.waitFor({ state: "detached" });
+    const before = await added.boundingBox();
+    await page.mouse.move(44, 320);
+    await page.mouse.down(right);
+    await page.mouse.move(144, 320, { steps: 10 });
+    await page.mouse.up(right);
+    assert.ok((await added.boundingBox()).x - before.x > 70);
+    assert.equal(await menu.count(), 0);
+    await page.mouse.click(80, 100, right);
+    await menu.getByText(zh ? "复位视图" : "Reset view").click();
+    await page.mouse.click(80, 100, right);
+    await menu.getByText(/Grid|网格/).click();
+    await page
+      .locator(".react-flow__background pattern path")
+      .waitFor({ state: "attached" });
+    console.log("T22 passed", lang);
+  } finally {
+    await app?.close();
+    await rm(profile, { recursive: true, force: true, maxRetries: 5 });
+  }
+}

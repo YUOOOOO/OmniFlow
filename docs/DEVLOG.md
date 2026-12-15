@@ -71,6 +71,12 @@ Alma 与开发成员在 apps/desktop 增加五类全局偏好与当前画布背�
 
 用户确认 88ad886 的工具栏、部分框选、设置与弹窗拖动通过。Alma 核对仅有文档补记，沿用上述测试结果，快进合入 develop。下一项在独立分支开发自定义快捷键。
 
+## 2026-12-15 · T22 P02 画布及节点右键菜单
+
+- Developer：修改 desktop 渲染层 Canvas.tsx、BackgroundMenu.tsx、settings.css，新增 t22.mjs，同步进度和变更记录。空白菜单保留背景定位，节点菜单沿用多选，复用文本命令和原生弹层。
+- Windows 基线缺少 Add text；改后 typecheck、build、node apps/desktop/t22.mjs 通过。中英文独立 profile 验证添加、选择、编辑框、右拖、关闭、限位、复位入口和背景。未跑完整 smoke，本轮按要求独立验证。
+- Workspace 调用 Canvas 无需变更。联调时传可选 onEditAction 和 canPaste，使用原始 client 坐标；未接入时隐藏，实际剪贴板和删除行为待联调。回退本提交即可，无存储迁移。
+
 ## 2026-12-15 · T17 P02/P08/P09 自定义快捷键
 
 - Developer 在 `feat/keyboard-shortcuts` 基于 4bc60db 先登记再开发。改动 core 的命令注册与公开导出、commands 单测，桌面 Canvas、CanvasToolbar、Settings、commands、Shortcuts、样式、smoke，以及 PRD、DESIGN、PLUGIN-SDK、TESTING、PROGRESS、DEVLOG 和 CHANGELOG。原有未跟踪的 DEVELOPMENT-GUIDE.md 保留。

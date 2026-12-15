@@ -1,9 +1,9 @@
 import { minZoom, maxZoom, parseZoom } from "./zoom";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { viewportMemory } from "./viewport";
 import type { Editor } from "./Workspace";
 import type { Session } from "../workspace";
-type Props = { editor: Editor; session: Session };
+type Props = MenuIntegration & { editor: Editor; session: Session };
 import { commands, useCommands, type Tool } from "./commands";
 import {
   Background,
@@ -24,7 +24,7 @@ import { CanvasToolbar } from "./CanvasToolbar";
 
 import { usePreferences } from "./preferences";
 
-import { BackgroundMenu } from "./BackgroundMenu";
+import { BackgroundMenu, type MenuIntegration } from "./BackgroundMenu";
 function useLabels() {
   return usePreferences().zh
     ? {
@@ -169,7 +169,7 @@ function ZoomPanel() {
   );
 }
 
-function CanvasView({ editor, session }: Props) {
+function CanvasView({ editor, session, ...integration }: Props) {
   const flow = useReactFlow<Note>();
   const { preferences, zh } = usePreferences();
   const { history, background: pattern } = session.document;
@@ -194,7 +194,16 @@ function CanvasView({ editor, session }: Props) {
     };
   }, [memory, flow.setViewport]);
 
-  const [menu, setMenu] = useState<Point>();
+  const [menu, setMenu] = useState<{ point: Point; nodeId?: string }>();
+  const panned = useRef(false);
+  function addText(point: Point) {
+    const id = crypto.randomUUID();
+    const position = flow.screenToFlowPosition(point);
+    dispatch({ type: "add", node: { id, position, text: "" } });
+    setSelected(new Set([id]));
+    setEditing(id);
+    setTool("select");
+  }
 
   const [preview, setPreview] = useState<Map<string, Point>>();
   const [measured, setMeasured] = useState(new Map<string, Note["measured"]>());
@@ -224,12 +233,32 @@ function CanvasView({ editor, session }: Props) {
         snapToGrid={preferences.snap}
         snapGrid={[22, 22]}
         paneDragThreshold={3}
+        onPointerDownCapture={() => {
+          panned.current = false;
+        }}
+        onMoveStart={() => {
+          panned.current = true;
+        }}
+        onNodeContextMenu={(event, node) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest("textarea,input,select,[contenteditable]")
+          )
+            return;
+          event.preventDefault();
+          if (panned.current) return;
+          if (!selected.has(node.id)) setSelected(new Set([node.id]));
+          setMenu({
+            point: { x: event.clientX, y: event.clientY },
+            nodeId: node.id,
+          });
+        }}
         onPaneContextMenu={(event) => {
           if (
             event.target instanceof Element &&
             event.target.matches(".react-flow__pane")
           )
-            setMenu({ x: event.clientX, y: event.clientY });
+            setMenu({ point: { x: event.clientX, y: event.clientY } });
         }}
         ariaLabelConfig={{
           "node.a11yDescription.default": zh
@@ -274,15 +303,7 @@ function CanvasView({ editor, session }: Props) {
         }}
         onPaneClick={(event) => {
           if (tool !== "text" || event.button !== 0) return;
-          const id = crypto.randomUUID();
-          const position = flow.screenToFlowPosition({
-            x: event.clientX,
-            y: event.clientY,
-          });
-          dispatch({ type: "add", node: { id, position, text: "" } });
-          setSelected(new Set([id]));
-          setEditing(id);
-          setTool("select");
+          addText({ x: event.clientX, y: event.clientY });
         }}
         nodeDragThreshold={0}
         selectionOnDrag={tool === "select"}
@@ -327,7 +348,14 @@ function CanvasView({ editor, session }: Props) {
       </ReactFlow>
       {menu && (
         <BackgroundMenu
-          point={menu}
+          {...integration}
+          point={menu.point}
+          node={!!menu.nodeId}
+          primary={() =>
+            menu.nodeId ? setEditing(menu.nodeId) : addText(menu.point)
+          }
+          selectAll={() => setSelected(new Set(notes.map((note) => note.id)))}
+          reset={() => commands.execute("reset")}
           pattern={pattern}
           choose={setPattern}
           close={() => setMenu(undefined)}
