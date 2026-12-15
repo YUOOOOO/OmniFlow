@@ -1,3 +1,14 @@
+import {
+  changeGroup,
+  groupMove,
+  groupSelection,
+  scaleGroup,
+  validGroups,
+  type Group,
+  type GroupCommand,
+  type Measurements,
+} from "./groups";
+export * from "./groups";
 export * from "./commands";
 
 export type Point = Readonly<{ x: number; y: number }>;
@@ -5,6 +16,8 @@ export type TextNode = Readonly<{
   id: string;
   position: Point;
   text: string;
+  group?: Group;
+  groupId?: string;
   width?: number;
   height?: number;
 }>;
@@ -19,11 +32,13 @@ export type TextHistory = Readonly<{
   future: readonly TextCanvas[];
 }>;
 export type TextCommand =
+  | GroupCommand
   | { type: "paste"; nodes: readonly TextNode[] }
   | { type: "remove"; ids: ReadonlySet<string> }
   | { type: "add"; node: TextNode }
   | {
       type: "resize";
+      measured?: Measurements;
       id: string;
       width?: number;
       height?: number;
@@ -85,8 +100,21 @@ export function applyTextCommand(
       next = { ...current, name };
       break;
     }
+    case "group":
+    case "configure":
+    case "ungroup": {
+      const nodes = changeGroup(current.nodes, command);
+      if (
+        nodes.length === current.nodes.length &&
+        nodes.every((n, i) => n === current.nodes[i])
+      )
+        return history;
+      next = { ...current, nodes };
+      break;
+    }
     case "remove": {
-      const nodes = current.nodes.filter((node) => !command.ids.has(node.id));
+      const ids = groupSelection(current.nodes, command.ids);
+      const nodes = current.nodes.filter((node) => !ids.has(node.id));
       if (nodes.length === current.nodes.length) return history;
       next = { ...current, nodes };
       break;
@@ -120,6 +148,21 @@ export function applyTextCommand(
         position.y === node.position.y
       )
         return history;
+      if (node.group) {
+        if (!command.width || !command.height) return history;
+        next = {
+          ...current,
+          nodes: scaleGroup(
+            current.nodes,
+            node,
+            command.width,
+            command.height,
+            position,
+            command.measured,
+          ),
+        };
+        break;
+      }
       const resized = {
         ...base,
         position,
@@ -134,29 +177,28 @@ export function applyTextCommand(
     }
     case "move":
     case "edit": {
-      let matched = 0;
-      const nodes = current.nodes.map((node) => {
-        if (command.type === "edit") {
-          if (node.id !== command.id) return node;
-          matched++;
-          return command.text === node.text
-            ? node
-            : { ...node, text: command.text };
-        }
-        const position = command.positions.get(node.id);
-        if (!position) return node;
-        matched++;
-        validatePosition(position);
-        return position.x === node.position.x && position.y === node.position.y
-          ? node
-          : { ...node, position };
-      });
-      if (matched !== (command.type === "edit" ? 1 : command.positions.size))
+      if (
+        command.type === "edit" &&
+        !current.nodes.some((n) => n.id === command.id)
+      )
         throw new RangeError("Unknown node ID");
+      const nodes =
+        command.type === "move"
+          ? groupMove(current.nodes, command.positions)
+          : current.nodes.map((n) =>
+              n.id === command.id && command.text !== n.text
+                ? { ...n, text: command.text }
+                : n,
+            );
       if (nodes.every((node, i) => node === current.nodes[i])) return history;
       next = { ...current, nodes };
       break;
     }
+  }
+  if (!validGroups(next.nodes)) throw new RangeError("Invalid group");
+  for (const n of next.nodes) {
+    validateSize(n);
+    validatePosition(n.position);
   }
   return { current: next, past: [...past, current], future: [] };
 }

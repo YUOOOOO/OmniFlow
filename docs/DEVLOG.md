@@ -1,5 +1,13 @@
 # OmniFlow 开发日志
 
+## 2026-12-15 · Developer · T24 P05 节点分组
+
+基线 9e893d2。先登记并复现 groups.test.ts 三项失败。core 的 groups.ts、index.ts 处理单层组和整体命令，desktop 的 validation、nodeClipboard、Canvas、BackgroundMenu 和 canvas.css 接入历史校验、独立 ID、拖动预览和双语菜单。同步进度、设计、架构、测试计划与 CHANGELOG。
+
+真实 Electron t24.mjs 发现组宽增加 50 时子项从 330 放大到约 536。固定手势开始时的测量值后通过精确倍率断言。拖回用例避开窗口底部并断言实际位移。非法历史样本改为 unknown 后类型检查通过。Vitest 排除 out/**，9 文件 43 项通过。改动脚本 ESLint、离线 pnpm 递归类型和 electron-vite build 通过。T24 和 T22 均在临时配置下通过中英文 100% 与 125%。
+
+仅单层，背景和边框各两档。未合入 T23 或测试另一工作树，下一步联调 groupMove。未测安装包和真实高分屏。回退前备份工作区，旧应用无法读取带组字段的历史，需配套恢复升级前备份。
+
 ## 2026-12-15 · Developer · T21/T22 P04 选中交互返修
 
 基线 da5e776，T21 先测单击，操作栏和手柄各 1 个，预期均为 0。Canvas.tsx 原先按选中状态挂载两者。移除操作栏和 canvas.css 对应样式，BackgroundMenu.tsx 提供双语尺寸命令。多选时仅进入调整才单选目标。模式随画布卸载销毁，尺寸仍走原历史命令。同步 DESIGN、PROGRESS 和 CHANGELOG。

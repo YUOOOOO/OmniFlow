@@ -15,6 +15,9 @@ export type MenuIntegration = {
 
 export function BackgroundMenu({
   node,
+  options,
+  frame,
+  collapsed,
   primary,
   selectAll,
   reset,
@@ -25,6 +28,9 @@ export function BackgroundMenu({
   choose,
   close,
 }: MenuIntegration & {
+  options: { label: string; run: () => void }[];
+  frame: boolean;
+  collapsed?: boolean;
   node: { resize: () => void; resetSize: (() => void) | undefined } | undefined;
   primary: () => void;
   selectAll: () => void;
@@ -91,12 +97,26 @@ export function BackgroundMenu({
         if (event.newState === "closed") close();
       }}
     >
-      {action(
-        node ? (zh ? "编辑文本" : "Edit text") : zh ? "添加文本" : "Add text",
-        primary,
-      )}
-      {node && action(zh ? "调整尺寸" : "Resize", node.resize)}
-      {node && action(zh ? "恢复默认尺寸" : "Reset size", node.resetSize)}
+      {options.map((o) => (
+        <button
+          key={o.label}
+          onClick={() => {
+            close();
+            o.run();
+          }}
+        >
+          {o.label}
+        </button>
+      ))}
+      {!frame &&
+        action(
+          node ? (zh ? "编辑文本" : "Edit text") : zh ? "添加文本" : "Add text",
+          primary,
+        )}
+      {node && !collapsed && action(zh ? "调整尺寸" : "Resize", node.resize)}
+      {node &&
+        !frame &&
+        action(zh ? "恢复默认尺寸" : "Reset size", node.resetSize)}
       {node && edit("copy", zh ? "复制" : "Copy")}
       {node && edit("cut", zh ? "剪切" : "Cut")}
       {canPaste && edit("paste", zh ? "粘贴" : "Paste")}

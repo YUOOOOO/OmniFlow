@@ -137,3 +137,34 @@ h1::before {
   cursor: nwse-resize;
   touch-action: none;
 }
+
+.group-frame {
+  position: relative;
+  box-sizing: border-box;
+  border: 2px solid var(--muted);
+  border-radius: 16px;
+  color: var(--ink);
+  padding: 8px 16px;
+}
+.group-frame.tinted {
+  background: color-mix(in srgb, var(--focus) 9%, transparent);
+}
+.group-frame.drop,
+.selected .group-frame {
+  border-color: var(--focus);
+}
+.group-frame.drop {
+  background: color-mix(in srgb, var(--focus) 18%, transparent);
+}
+.group-title,
+.group-frame input {
+  font: 600 14px/24px system-ui;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  width: 100%;
+}
+.group-frame input {
+  color: var(--ink);
+  background: var(--card);
+}

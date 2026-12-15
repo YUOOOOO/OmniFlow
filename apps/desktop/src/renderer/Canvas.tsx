@@ -23,7 +23,13 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import type { Point } from "@omniflow/core";
+import {
+  groupMove,
+  scaleGroup,
+  groupSelection,
+  type Group,
+  type Point,
+} from "@omniflow/core";
 import "@xyflow/react/dist/style.css";
 import "./canvas.css";
 import { CanvasToolbar } from "./CanvasToolbar";
@@ -58,6 +64,8 @@ type SizePreview = {
 };
 type Note = Node<
   {
+    group?: Group;
+    drop?: boolean;
     text: string;
     width?: number;
     height?: number;
@@ -155,6 +163,48 @@ function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
 }
 function NoteView({ data, id, selected }: NodeProps<Note>) {
   const labels = useLabels();
+  const { zh } = usePreferences();
+  if (data.group)
+    return (
+      <div
+        className={
+          "group-frame " + data.group.background + (data.drop ? " drop" : "")
+        }
+        style={{
+          width: data.group.collapsed ? 220 : data.width,
+          height: data.group.collapsed ? 44 : data.height,
+          borderStyle: data.group.border,
+        }}
+      >
+        {data.editing ? (
+          <input
+            className="nodrag nopan nokey"
+            aria-label={zh ? "容器名称" : "Container name"}
+            autoFocus
+            maxLength={256}
+            defaultValue={data.text}
+            onFocus={(e) => e.target.select()}
+            onBlur={(e) =>
+              data.commit(e.target.value.trim() || data.text, true)
+            }
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Escape") e.currentTarget.value = data.text;
+              if (e.key === "Escape" || e.key === "Enter")
+                e.currentTarget.blur();
+            }}
+          />
+        ) : (
+          <div className="group-title" title={data.text}>
+            {data.text}
+          </div>
+        )}
+        {selected && data.resizing && !data.group.collapsed && (
+          <SizeControls id={id} data={data} />
+        )}
+      </div>
+    );
   return (
     <div
       className="note"
@@ -321,14 +371,46 @@ function CanvasView({ editor, session }: Props) {
   const [selected, setSelected] = useState(new Set<string>());
   const [editing, setEditing] = useState<string>();
   const [tool, setTool] = useState<Tool>("select");
-  const actions = useRef({ selected, nodes: history.current.nodes });
+  function createGroup(kind: Group["kind"]) {
+    const ids = new Set(
+      history.current.nodes.filter((n) => selected.has(n.id)).map((n) => n.id),
+    );
+    if (
+      ids.size < (kind === "ordinary" ? 2 : 1) ||
+      history.current.nodes.some((n) => ids.has(n.id) && (n.group || n.groupId))
+    )
+      return;
+    const id = crypto.randomUUID();
+    dispatch({
+      type: "group",
+      kind,
+      id,
+      ids,
+      measured,
+      text:
+        kind === "ordinary"
+          ? zh
+            ? "普通组"
+            : "Group"
+          : zh
+            ? "容器组"
+            : "Container",
+    });
+    setSelected(new Set([id]));
+  }
+  const actions = useRef({
+    selected,
+    nodes: history.current.nodes,
+    createGroup,
+  });
   useLayoutEffect(() => {
-    actions.current = { selected, nodes: history.current.nodes };
-  }, [selected, history.current.nodes]);
+    actions.current = { selected, nodes: history.current.nodes, createGroup };
+  });
   useLayoutEffect(() => {
     function change(mode: "copy" | "cut" | "delete") {
       const { nodes, selected } = actions.current;
-      const batch = nodes.filter((node) => selected.has(node.id));
+      const ids = groupSelection(nodes, selected);
+      const batch = nodes.filter((node) => ids.has(node.id));
       if (!batch.length) return;
       if (mode !== "delete") copyNodes(batch);
       if (mode !== "copy") {
@@ -341,11 +423,20 @@ function CanvasView({ editor, session }: Props) {
       const nodes = pasteNodes();
       if (!nodes.length) return;
       dispatch({ type: "paste", nodes });
-      setSelected(new Set(nodes.map((node) => node.id)));
+      setSelected(
+        new Set(nodes.filter((n) => !n.groupId).map((node) => node.id)),
+      );
       setEditing(undefined);
       setTool("select");
     }
     const dispose = [
+      commands.register({
+        id: "group",
+        name: { zh: "普通组", en: "Group" },
+        category: "edit",
+        defaults: ["Ctrl+G"],
+        run: () => actions.current.createGroup("ordinary"),
+      }),
       commands.register({
         id: "copy",
         name: { zh: "复制节点", en: "Copy nodes" },
@@ -380,10 +471,13 @@ function CanvasView({ editor, session }: Props) {
       dispose.forEach((remove) => remove());
     };
   }, [dispatch]);
+  // ResizeObserver reports preview dimensions. Keep the original map until release.
+  const [baseline, setBaseline] = useState<typeof measured>();
   const [size, setSize] = useState<SizePreview>();
   const [resizing, setResizing] = useState<string>();
   function exitResize() {
     setResizing(undefined);
+    setBaseline(undefined);
     setSize(undefined);
   }
   useLayoutEffect(() => {
@@ -404,32 +498,122 @@ function CanvasView({ editor, session }: Props) {
     return () => window.removeEventListener("keydown", escape, true);
   }, [resizing, editing, selected, history.current.nodes]);
   const dragging = !!preview || !!size;
-  const notes: Note[] = history.current.nodes.map(
-    ({ id, text, position, width, height }) => ({
+  const source = history.current.nodes;
+  const frame = size && source.find((n) => n.id === size.id && n.group);
+  const displayed = frame
+    ? scaleGroup(
+        source,
+        frame,
+        size.width,
+        size.height,
+        size.position,
+        baseline ?? measured,
+      )
+    : preview
+      ? groupMove(source, preview)
+      : source;
+  const collapsed = new Set(
+    source.filter((n) => n.group?.collapsed).map((n) => n.id),
+  );
+  const drops = new Set(
+    preview
+      ? displayed
+          .filter((n, i) => n.groupId !== source[i].groupId)
+          .map((n) => n.groupId)
+      : [],
+  );
+  const notes: Note[] = displayed
+    .filter((n) => !n.groupId || !collapsed.has(n.groupId))
+    .map(({ id, text, position, width, height, group }) => ({
+      zIndex: group ? 0 : 2000,
       id,
       type: "note",
       selected: selected.has(id),
       measured: measured.get(id),
-      position:
-        size?.id === id ? size.position : (preview?.get(id) ?? position),
+      position: size?.id === id ? size.position : position,
       data: {
+        group,
+        drop: drops.has(id),
         text,
         position,
         width: size?.id === id ? size.width : width,
         height: size?.id === id ? size.height : height,
-        preview: setSize,
-        resize: (value) => dispatch({ type: "resize", id, ...value }),
+        preview: (value) => {
+          setBaseline((previous) =>
+            value ? (previous ?? measured) : undefined,
+          );
+          setSize(value);
+        },
+        resize: (value) =>
+          dispatch({
+            type: "resize",
+            id,
+            measured: baseline ?? measured,
+            ...value,
+          }),
         resizing: resizing === id,
         editing: editing === id && measured.has(id),
         edit: () => setEditing(id),
         commit: (text, finished) => {
-          editor.edit(id, text, finished);
+          if (group) dispatch({ type: "edit", id, text });
+          else editor.edit(id, text, finished);
           if (finished) setEditing(undefined);
         },
       },
-    }),
-  );
+    }));
   const target = notes.find((node) => node.id === menu?.nodeId);
+  const group = target?.data.group;
+  const canGroup =
+    target &&
+    !group &&
+    source.every((n) => !selected.has(n.id) || (!n.group && !n.groupId));
+  const options: { label: string; run: () => void }[] = [];
+  function option(c: string, e: string, run: () => void) {
+    options.push({ label: zh ? c : e, run });
+  }
+  if (canGroup) {
+    if (selected.size >= 2)
+      option("普通组", "Group", () => createGroup("ordinary"));
+    option("创建容器组", "Create container", () => createGroup("container"));
+  }
+  if (target && group) {
+    const id = target.id;
+    function configure(patch: Partial<Omit<Group, "kind">>) {
+      exitResize();
+      setSelected(new Set([id]));
+      dispatch({ type: "configure", id, patch });
+    }
+    if (group.kind === "container") {
+      option("重命名", "Rename", () => setEditing(id));
+      const tinted = group.background === "tinted",
+        solid = group.border === "solid";
+      option(
+        tinted ? "透明背景" : "主题背景",
+        tinted ? "Clear background" : "Tint background",
+        () => configure({ background: tinted ? "clear" : "tinted" }),
+      );
+      option(
+        solid ? "虚线边框" : "实线边框",
+        solid ? "Dashed border" : "Solid border",
+        () => configure({ border: solid ? "dashed" : "solid" }),
+      );
+      option(
+        group.collapsed ? "展开" : "折叠",
+        group.collapsed ? "Expand" : "Collapse",
+        () => configure({ collapsed: !group.collapsed }),
+      );
+      option("聚焦", "Focus", () => {
+        setSelected(new Set([id]));
+        void flow.fitView({ nodes: [{ id }], padding: 0.15, maxZoom: 1.5 });
+      });
+    }
+    option("解组", "Ungroup", () => {
+      dispatch({ type: "ungroup", id });
+      setSelected(
+        new Set(source.filter((n) => n.groupId === id).map((n) => n.id)),
+      );
+    });
+  }
   return (
     <>
       <ReactFlow<Note>
@@ -557,6 +741,9 @@ function CanvasView({ editor, session }: Props) {
       </ReactFlow>
       {menu && (
         <BackgroundMenu
+          options={options}
+          frame={!!group}
+          collapsed={group?.collapsed}
           canPaste={hasClipboard()}
           onEditAction={(action, point) => {
             if (action === "paste")

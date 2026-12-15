@@ -33,9 +33,11 @@ export function pasteNodes(): TextNode[] {
     offset += 24;
     dx = dy = offset;
   }
-  return structuredClone(snapshot).map((node) => ({
+  const ids = new Map(snapshot.map((n) => [n.id, crypto.randomUUID()]));
+  return structuredClone(snapshot).map(({ groupId, ...node }) => ({
     ...node,
-    id: crypto.randomUUID(),
+    id: ids.get(node.id)!,
+    ...(groupId && ids.has(groupId) ? { groupId: ids.get(groupId)! } : {}),
     position: { x: node.position.x + dx, y: node.position.y + dy },
   }));
 }

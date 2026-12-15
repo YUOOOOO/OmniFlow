@@ -1,5 +1,11 @@
 # 技术架构与职责边界
 
+## T24 P05 分组与拖动接口
+
+TextNode 增加可选 group（组框）或 groupId（成员），沿用绝对中心坐标与历史 JSON。缺省表示旧节点，无需迁移。主进程 validateDocument 对当前、过去和未来逐帧调用 validGroups。组框不能属于另一组，成员只能引用同画布的组框，禁止循环和悬空。折叠只过滤渲染列表。剪贴板按选择扩展成员并在粘贴时重建 ID 映射。
+
+Canvas 通过 core 公开入口调用 groupMove(nodes, positions) 预览。T23 可传直接拖动项的绝对中心 Map，释放时传同一输入给 move 命令一次，取消时清预览。组框位移优先，避免成员重复移动。缩放按起始测量值分别换算横纵比例。组框宽高沿用 16384 上限。
+
 采用模块化单体，按需加载官方插件。Electron 主进程协调工作区和文档写入，各窗口运行 React + TypeScript。React Flow（@xyflow/react）负责画布交互与渲染，Zustand 管理局部视图状态。UI 使用 Tailwind CSS、CSS 变量、Radix UI、Lucide React，Motion 与 CSS 用于界面过渡。
 
 ## 模块依赖（包路径为建议）

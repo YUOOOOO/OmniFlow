@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { env } from "node:process";
+import { fileURLToPath } from "node:url";
+import executablePath from "electron";
+import { _electron as electron } from "playwright";
+for (const dpr of [1, 1.25])
+  for (const zh of [true, false]) {
+    const profile = await mkdtemp(join(tmpdir(), "omniflow-t24-"));
+    let app, page;
+    async function launch() {
+      app = await electron.launch({
+        executablePath,
+        cwd: fileURLToPath(new globalThis.URL(".", import.meta.url)),
+        args: [
+          ".",
+          `--force-device-scale-factor=${dpr}`,
+          `--user-data-dir=${profile}`,
+        ],
+        env: { ...env, ELECTRON_RENDERER_URL: "" },
+      });
+      page = await app.firstWindow();
+      page.setDefaultTimeout(6000);
+      await page.waitForSelector(".note,.group-frame");
+      assert.equal(await page.evaluate(() => globalThis.devicePixelRatio), dpr);
+    }
+    const right = { button: "right" };
+    async function choose(c, e) {
+      const menu = page.locator(".context-menu");
+      await menu.waitFor();
+      assert.ok(
+        await menu.evaluate((m) => {
+          const r = m.getBoundingClientRect();
+          return (
+            r.left >= 0 &&
+            r.top >= 0 &&
+            r.right <= globalThis.innerWidth &&
+            r.bottom <= globalThis.innerHeight &&
+            [m, ...m.querySelectorAll("button")].every(
+              (b) =>
+                b.scrollWidth <= b.clientWidth &&
+                b.scrollHeight <= b.clientHeight,
+            )
+          );
+        }),
+      );
+      await menu.getByRole("button", { name: zh ? c : e, exact: true }).click();
+    }
+    const frame = () => page.locator(".group-frame");
+    const title = () => page.locator(".group-title");
+    const notes = () => page.locator(".note");
+    const key = (k) => page.keyboard.press(k);
+    try {
+      await launch();
+      if (!zh) {
+        await page.evaluate(() =>
+          globalThis.localStorage.setItem(
+            "omniflow.preferences.v1",
+            JSON.stringify({ language: "en" }),
+          ),
+        );
+        await page.reload();
+        await notes().waitFor();
+      }
+      await page.mouse.click(230, 190, right);
+      await choose("添加文本", "Add text");
+      await page.locator("textarea").fill("T24");
+      await key("Escape");
+      await page.mouse.click(90, 300, right);
+      await choose("全选", "Select all");
+      await key("Control+g");
+      await frame().waitFor();
+      assert.equal(await page.locator(".note-actions,.note-resize").count(), 0);
+      async function drag(locator, dx, dy) {
+        const b = await locator.boundingBox();
+        const x = b.x + b.width / 2,
+          y = b.y + b.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x + dx, y + dy, { steps: 10 });
+        await page.mouse.up();
+        await page.evaluate(
+          () =>
+            new Promise((resolve) =>
+              globalThis.requestAnimationFrame(() =>
+                globalThis.requestAnimationFrame(resolve),
+              ),
+            ),
+        );
+      }
+      const before = await notes().first().boundingBox();
+      await drag(title(), 40, 25);
+      assert.ok(
+        Math.abs((await notes().first().boundingBox()).x - before.x - 40) < 2,
+      );
+      await key("Control+z");
+      await title().click(right);
+      await choose("调整尺寸", "Resize");
+      await drag(page.locator(".note-resize"), 50, 40);
+      const scaledWidth = (await notes().first().boundingBox()).width;
+      const frameWidth = (await frame().boundingBox()).width;
+      assert.ok(
+        Math.abs(
+          scaledWidth - (before.width * frameWidth) / (frameWidth - 50),
+        ) < 2,
+        `scaled width ${scaledWidth}`,
+      );
+      await key("Escape");
+      await key("Control+z");
+      await title().click();
+      await key("Control+c");
+      await key("Control+v");
+      await frame().nth(1).waitFor();
+      assert.equal(await notes().count(), 4);
+      await key("Control+z");
+      await frame().nth(1).waitFor({ state: "detached" });
+      await title().click(right);
+      await choose("解组", "Ungroup");
+      await frame().waitFor({ state: "detached" });
+      await page.mouse.click(90, 300, right);
+      await choose("全选", "Select all");
+      await notes().first().click(right);
+      await choose("创建容器组", "Create container");
+      await title().click(right);
+      await choose("虚线边框", "Dashed border");
+      await title().click(right);
+      await choose("透明背景", "Clear background");
+      await title().click(right);
+      await choose("重命名", "Rename");
+      await page.locator(".group-frame input").fill("Studio");
+      await key("Enter");
+      await title().click(right);
+      await choose("折叠", "Collapse");
+      await title().click(right);
+      await choose("展开", "Expand");
+      const child = notes().filter({ hasText: "T24" });
+      await child.waitFor();
+      const start = await child.boundingBox();
+      await drag(child, 0, 245);
+      assert.ok(Math.abs((await child.boundingBox()).y - start.y - 245) < 2);
+      await title().click(right);
+      await choose("折叠", "Collapse");
+      assert.equal(await notes().count(), 1);
+      await title().click(right);
+      await choose("展开", "Expand");
+
+      await drag(child, 0, -245);
+      assert.ok(Math.abs((await child.boundingBox()).y - start.y) < 2);
+
+      await title().click(right);
+      await choose("折叠", "Collapse");
+      await notes().first().waitFor({ state: "detached" });
+      await app.close();
+      await launch();
+      assert.ok(
+        await page
+          .locator(".group-frame.clear")
+          .evaluate((n) => n.style.borderStyle === "dashed"),
+      );
+      assert.equal(await title().textContent(), "Studio");
+      assert.equal(await notes().count(), 0);
+      await key("Control+z");
+      await notes().nth(1).waitFor();
+      assert.ok(await notes().filter({ hasText: "T24" }).count());
+      await title().click(right);
+      await choose("聚焦", "Focus");
+      await page.waitForFunction(() => {
+        const r = globalThis.document
+          .querySelector(".group-frame")
+          .getBoundingClientRect();
+        return (
+          Math.abs(r.left + r.width / 2 - globalThis.innerWidth / 2) < 3 &&
+          Math.abs(r.top + r.height / 2 - globalThis.innerHeight / 2) < 3
+        );
+      });
+      globalThis.console.log("T24 OK", zh ? "zh" : "en", dpr);
+    } finally {
+      await app?.close();
+      await rm(profile, { recursive: true, force: true, maxRetries: 5 });
+    }
+  }

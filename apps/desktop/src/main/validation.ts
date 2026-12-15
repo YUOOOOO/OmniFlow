@@ -1,4 +1,4 @@
-import { validDimension } from "@omniflow/core";
+import { validGroups, validDimension } from "@omniflow/core";
 import {
   patterns,
   type Pattern,
@@ -95,7 +95,15 @@ export function validateDocument(
       check(
         record(node) &&
           Object.keys(node).every((key) =>
-            ["id", "position", "text", "width", "height"].includes(key),
+            [
+              "id",
+              "position",
+              "text",
+              "width",
+              "height",
+              "group",
+              "groupId",
+            ].includes(key),
           ) &&
           validDimension(node.width) &&
           validDimension(node.height) &&
@@ -112,5 +120,6 @@ export function validateDocument(
           Number.isFinite(p.y),
       );
     }
+    check(validGroups(canvas.nodes));
   }
 }
