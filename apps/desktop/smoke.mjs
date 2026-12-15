@@ -16,6 +16,68 @@ async function waitForState(check, description) {
 import electronPath from "electron";
 import { _electron as electron } from "playwright";
 
+const percentage = (page) => buttonFor(page, /缩放比例|Zoom percentage/);
+const zoomInput = (page) =>
+  page.getByRole("textbox", { name: /缩放比例|Zoom percentage/ });
+
+async function checkZoom(page, note, start, before, at) {
+  const display = percentage(page);
+  const input = zoomInput(page);
+  const original = await note.boundingBox();
+  const check = async (percent) => {
+    const factor = percent / 100;
+    await waitForState(
+      async () =>
+        (await display.innerText()) === percent + "%" &&
+        Math.abs((await note.boundingBox()).width - original.width * factor) <
+          0.1 &&
+        (await at(
+          start.x + (before.x - start.x) * factor,
+          start.y + (before.y - start.y) * factor,
+        )),
+      "incorrect scale or center: " + percent,
+    );
+  };
+  assert.equal(await display.count(), 1);
+  await display.click();
+  assert.ok(await focused(input));
+  assert.deepEqual(
+    await input.evaluate((el) => [
+      el.value,
+      el.selectionStart,
+      el.selectionEnd,
+    ]),
+    ["100", 0, 3],
+  );
+  await page.keyboard.type("137");
+  await page.keyboard.press("Control+0");
+  for (const extra of [{ isComposing: true }, { keyCode: 229 }]) {
+    await input.dispatchEvent("keydown", { key: "Enter", ...extra });
+    assert.ok(await focused(input));
+  }
+  assert.equal(await input.inputValue(), "137");
+  await input.press("Enter");
+  await check(137);
+  for (const action of ["Escape", "blur", "invalid"]) {
+    await display.click();
+    await input.fill(action === "invalid" ? "80x" : "80");
+    if (action === "blur") await page.mouse.click(90, 100);
+    else await input.press(action === "Escape" ? "Escape" : "Enter");
+    await check(137);
+  }
+  for (const [value, expected] of [
+    ["300", 200],
+    ["5", 10],
+    ["100", 100],
+  ]) {
+    await display.click();
+    await input.fill(value);
+    await input.press("Enter");
+    await check(expected);
+  }
+  await page.locator(".zoom-panel button:has(+ button svg)").waitFor();
+}
+
 async function checkCanvas(page) {
   const note = page.locator(".note");
   const text = note.locator(".note-text");
@@ -52,13 +114,14 @@ async function checkCanvas(page) {
     );
   }
   const before = await center();
+  await checkZoom(page, note, start, before, at);
   const x = Math.round(start.x - 60),
     y = Math.round(start.y - 40);
   await page.mouse.move(x, y);
   await page.mouse.wheel(0, 4000);
   const reset = page.getByRole("button", { name: /^(复位视图|Reset view)$/ });
   await waitForState(
-    async () => (await reset.innerText()) === "10%",
+    async () => (await percentage(page).innerText()) === "10%",
     "minimum zoom",
   );
   await waitForState(
@@ -96,7 +159,8 @@ async function checkCanvas(page) {
   await reset.click();
   await waitForState(
     async () =>
-      (await reset.innerText()) === "100%" && (await at(start.x, start.y)),
+      (await percentage(page).innerText()) === "100%" &&
+      (await at(start.x, start.y)),
     "reset view",
   );
   globalThis.console.log(
@@ -203,7 +267,7 @@ async function checkTools(page) {
   await reset.click();
   await button(/^(缩小|Zoom out)$/).click();
   await waitForState(
-    async () => (await reset.innerText()) !== "100%",
+    async () => (await percentage(page).innerText()) !== "100%",
     "zoom out failed",
   );
   await button(/^(文本|Text)$/).click();
@@ -235,7 +299,7 @@ async function checkTools(page) {
   await waitForState(async () => {
     const b = await created.boundingBox();
     return (
-      (await reset.innerText()) === "100%" &&
+      (await percentage(page).innerText()) === "100%" &&
       Math.abs(b.x - start.x) < 1 &&
       Math.abs(b.y - start.y) < 1
     );
@@ -363,6 +427,7 @@ async function checkLayout(page, window) {
   await checkSettingsDrag(page, window);
   for (const [width, height] of [
     [800, 600],
+    [821, 400],
     [751, 400],
     [480, 320],
     [320, 200],
@@ -376,6 +441,8 @@ async function checkLayout(page, window) {
       [width, height],
     );
     const toolbar = await page.locator(".canvas-toolbar").boundingBox();
+    await percentage(page).click();
+    assert.ok(await focused(zoomInput(page)));
     const zoom = await page.locator(".zoom-panel").boundingBox();
     assert.ok(
       Math.abs(toolbar.x + toolbar.width / 2 - width / 2) < 1,
@@ -383,6 +450,7 @@ async function checkLayout(page, window) {
     );
     assert.ok(
       toolbar.x >= 0 &&
+        zoom.x >= 0 &&
         zoom.x + zoom.width <= width &&
         zoom.y + zoom.height <= height,
     );
@@ -390,6 +458,7 @@ async function checkLayout(page, window) {
       toolbar.x + toolbar.width < zoom.x || toolbar.y + toolbar.height < zoom.y,
       `controls overlap at ${width}`,
     );
+    await zoomInput(page).press("Escape");
     await buttonFor(page, /^(设置|Settings)$/).click();
     const dialog = await page.getByRole("dialog").boundingBox();
     assert.ok(
@@ -509,6 +578,10 @@ async function checkSettings(page, version) {
   await dialog.waitFor({ state: "hidden" });
   assert.ok(await focused(trigger));
   await buttonFor(page, /^Zoom in$/).waitFor();
+  await buttonFor(page, /Zoom percentage/).waitFor();
+  await buttonFor(page, /^Reset view$/)
+    .locator("svg")
+    .waitFor();
   for (const name of ["Grid", "Dots", "Solid"]) {
     await page.mouse.click(80, 100, { button: "right" });
     await page.getByText(name, { exact: true }).click();
@@ -535,14 +608,14 @@ async function checkShortcuts(page) {
   await tool("t", "文本");
   await tool("v", "选择");
   await press("Control+-");
-  const reset = buttonFor(page, /^复位视图$/);
+
   await waitForState(
-    async () => (await reset.innerText()) !== "100%",
+    async () => (await percentage(page).innerText()) !== "100%",
     "zoom shortcut",
   );
   await press("Control+0");
   await waitForState(
-    async () => (await reset.innerText()) === "100%",
+    async () => (await percentage(page).innerText()) === "100%",
     "reset shortcut",
   );
   await page.evaluate(() => {

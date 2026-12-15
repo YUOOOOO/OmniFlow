@@ -1,3 +1,4 @@
+import { minZoom, maxZoom, parseZoom } from "./zoom";
 import { useState } from "react";
 import type { Editor } from "./Workspace";
 import type { Session } from "../workspace";
@@ -27,6 +28,7 @@ function useLabels() {
   return usePreferences().zh
     ? {
         edit: "编辑文本",
+        percentage: "缩放比例",
         reset: "复位视图",
         plus: "放大",
         minus: "缩小",
@@ -34,6 +36,7 @@ function useLabels() {
       }
     : {
         edit: "Edit text",
+        percentage: "Zoom percentage",
         reset: "Reset view",
         plus: "Zoom in",
         minus: "Zoom out",
@@ -80,11 +83,13 @@ function NoteView({ data }: NodeProps<Note>) {
   );
 }
 const nodeTypes = { note: NoteView };
-const minZoom = 0.1;
-const maxZoom = 2;
+
 function ZoomPanel() {
   const labels = useLabels();
   const { zoom } = useViewport();
+  const flow = useReactFlow();
+  const [editing, setEditing] = useState(false);
+  const percent = Math.round(zoom * 100);
   const { hints } = useCommands();
   return (
     <Panel position="bottom-right" className="zoom-panel">
@@ -96,13 +101,41 @@ function ZoomPanel() {
       >
         −
       </button>
-      <button
-        {...hints("reset", labels.reset)}
-        aria-label={labels.reset}
-        onClick={() => commands.execute("reset")}
-      >
-        {Math.round(zoom * 100)}%
-      </button>
+      {editing ? (
+        <input
+          autoFocus
+          className="zoom-value nodrag nopan nowheel nokey"
+          aria-label={labels.percentage}
+          inputMode="decimal"
+          defaultValue={percent}
+          onFocus={(event) => event.currentTarget.select()}
+          onBlur={() => setEditing(false)}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (
+              event.nativeEvent.isComposing ||
+              event.nativeEvent.keyCode === 229
+            )
+              return;
+            if (event.key !== "Enter" && event.key !== "Escape") return;
+            event.preventDefault();
+            if (event.key === "Enter") {
+              const scale = parseZoom(event.currentTarget.value);
+              if (scale !== null) void flow.zoomTo(scale);
+            }
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <button
+          className="zoom-value"
+          aria-label={labels.percentage + " " + percent + "%"}
+          title={labels.percentage}
+          onClick={() => setEditing(true)}
+        >
+          {percent}%
+        </button>
+      )}
       <button
         {...hints("plus", labels.plus)}
         aria-label={labels.plus}
@@ -110,6 +143,26 @@ function ZoomPanel() {
         onClick={() => commands.execute("plus")}
       >
         +
+      </button>
+      <button
+        {...hints("reset", labels.reset)}
+        aria-label={labels.reset}
+        onClick={() => commands.execute("reset")}
+      >
+        <svg
+          aria-hidden="true"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
       </button>
     </Panel>
   );

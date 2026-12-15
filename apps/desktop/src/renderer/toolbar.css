@@ -213,7 +213,7 @@
   background-position: center;
   background-size: 5px 5px;
 }
-@media (max-width: 750px) {
+@media (max-width: 820px) {
   .react-flow .canvas-toolbar {
     --toolbar-bottom: 56px;
   }

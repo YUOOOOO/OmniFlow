@@ -79,7 +79,22 @@ h1::before {
   border-radius: 8px;
   cursor: pointer;
 }
-.zoom-panel button:nth-child(2) {
+.zoom-panel svg {
+  display: block;
+  margin: auto;
+}
+.zoom-panel input {
+  user-select: text;
+  padding: 0;
+  text-align: center;
+  border: 1px solid var(--focus);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--control);
+}
+.zoom-panel .zoom-value {
+  box-sizing: border-box;
+  height: 32px;
   width: 58px;
   font:
     600 13px system-ui,
