@@ -138,39 +138,6 @@ h1::before {
   touch-action: none;
 }
 
-.react-flow .arrange-panel {
-  display: flex;
-  gap: 2px;
-  padding: 5px;
-  border: 1px solid var(--dot);
-  border-radius: 12px;
-  background: var(--card);
-  box-shadow: var(--floating-shadow);
-  width: max-content;
-  box-sizing: border-box;
-  max-width: calc(100% - 36px);
-  overflow-x: auto;
-  margin: 0;
-}
-.arrange-panel button {
-  width: max-content;
-  flex: none;
-  background: transparent;
-  color: var(--ink);
-  font: 500 12px system-ui;
-  white-space: nowrap;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 7px;
-  cursor: pointer;
-}
-.arrange-panel button:hover {
-  background: var(--active-tool);
-}
-.arrange-panel button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
 .group-frame {
   position: relative;
   box-sizing: border-box;

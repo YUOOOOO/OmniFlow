@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T26 P03 多选菜单
+
+71d3824 多选框右键未绑定，无法进入容器创建。Canvas.tsx 接入选区菜单，使用完整选区建组，对齐排列移至右键，canvas.css 清除浮栏样式。同步 DESIGN、PROGRESS、CHANGELOG。分组和图层专项、类型、Canvas ESLint、构建通过。未实测桌面右键，待复验框选及间隙点击，回退 revert 本提交。
+
 ## 2026-12-16 · Codex · T26 P03 选区定位
 
 9d2f1c2 框选不同区域均固定 top 40。Canvas.tsx 使用选区边界与视口定位，留 12px 间隔，上方不足优先下移。canvas.css 按内容定宽，窄窗可横向滚动。同步 DESIGN、PROGRESS、CHANGELOG。类型、Canvas ESLint、构建通过。未做桌面自动框选，待人工确认缩放和边缘位置。回退可 revert 本提交。
