@@ -291,12 +291,8 @@ export function CanvasToolbar({
     };
   }, [workspaceOpen]);
   return (
-    <Panel
-      position="bottom-center"
-      className="canvas-toolbar"
-      role="group"
-      aria-label={labels.toolbar}
-    >
+    <>
+    <Panel position="bottom-left" className="canvas-toolbar canvas-switcher" role="group" aria-label={labels.workspace}>
       <div
         className="tool-anchor"
         onPointerEnter={(event) => {
@@ -352,7 +348,8 @@ export function CanvasToolbar({
         name={current.name}
         rename={(name) => dispatch({ type: "rename", name })}
       />
-      <i />
+    </Panel>
+    <Panel position="bottom-center" className="canvas-toolbar" role="group" aria-label={labels.toolbar}>
       {(["select", "hand", "text"] as const).map((value) => (
         <ToolButton
           key={value}
@@ -390,5 +387,6 @@ export function CanvasToolbar({
         />
       )}
     </Panel>
+    </>
   );
 }

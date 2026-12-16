@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P02/P03 底栏
+
+cab71a8 小地图右距 0、缩放右距 22。CanvasToolbar 拆出画布面板，Canvas、toolbar.css、canvas.css 对齐右侧控件。类型、构建、无头模拟桥四宽度与悬停切换通过。同步 PROGRESS、CHANGELOG。未实测物理高分屏，待人工验收，回退 revert 本提交。
+
 ## 2026-12-16 · Codex · T32/T34 P06/P09 第一版框架验收完成
 
 用户确认 b4d06f3 的画布快照恢复、外观预设和分组菜单调整通过。合入 develop（e032f2d），补记 PROGRESS、DEVLOG，核对应用代码与验收版本一致。验收阶段已通过类型、Vitest、ESLint 和构建，含误删重启后恢复副本。未测安装包。快照与原画布共用数据库。回退按第一父提交撤销合并并保留快照表。后续优化另排。

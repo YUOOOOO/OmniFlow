@@ -130,7 +130,6 @@ h1::before {
   display: flex;
   align-items: center;
   padding: 4px;
-  margin: 22px;
   border-radius: 12px;
 }
 .zoom-panel button {

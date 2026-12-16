@@ -1013,8 +1013,8 @@ function CanvasView({ editor, session }: Props) {
           style={{
             width: 174,
             height: 110,
-            bottom: 76,
-            right: 0,
+            bottom: "calc(var(--dock-inset) + 54px)",
+            right: "var(--dock-inset)",
             margin: 0,
             borderRadius: 12,
             overflow: "hidden",
