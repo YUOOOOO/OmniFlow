@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · 0.2 P17 兼容要求
+
+基于 540476d 同步 PRD、ARCHITECTURE、PLUGIN-SDK、ROADMAP、TESTING 和 PROGRESS。首批先做旧文本适配与失败恢复，每批必验。已检查五份文档的 P17 引用、本地链接及 0.1.0 标签指向。仅修改文档，应用测试和实际升级演练待开发时执行。回退可撤销本次文档提交。
+
 ## 2026-12-16 · Codex · 0.2 P10–P16 规划
 
 基于 cac9f8c 更新 README、PRD、DESIGN、ARCHITECTURE、PLUGIN-SDK、ROADMAP、TESTING 和 PROGRESS。应用中心位于系统设置，应用实例在画布创建，协作以独立插件组织。检查本地链接与需求验收编号。纯文档变更，未运行应用测试或打包。DSH 接口、分发许可与 Cate 参考版本待核实，下一步按路线图首批评审。回退可撤销本次文档提交。
