@@ -1,0 +1,229 @@
+:root {
+  --card: #fff;
+  --muted: #667389;
+  --shadow: 0 4px 18px #2630440d, 0 1px 3px #26304408;
+}
+:root[data-accent="green"] {
+  --focus: #087b58;
+}
+:root[data-theme="dark"][data-accent="green"] {
+  --focus: #63d9ae;
+}
+:root[data-accent="purple"] {
+  --focus: #7643cd;
+}
+:root[data-theme="dark"][data-accent="purple"] {
+  --focus: #c8acff;
+}
+:root[data-paper="warm"] .react-flow {
+  background: color-mix(in srgb, var(--surface) 91%, #d79b42);
+}
+:root[data-paper="cool"] .react-flow {
+  background: color-mix(in srgb, var(--surface) 91%, #5189c5);
+}
+:root[data-card-style="flat"] .note {
+  border-radius: 4px;
+  box-shadow: none;
+}
+:root[data-card-style="tint"] .note {
+  background: color-mix(in srgb, var(--focus) 9%, var(--card));
+}
+:root[data-density="compact"] .canvas-toolbar {
+  --button-size: 29px;
+  padding: 3px;
+  gap: 0;
+}
+:root[data-density="compact"] .context-menu button {
+  height: 28px;
+  padding-block: 2px;
+}
+.snapshot-dialog {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--dot);
+  border-radius: 14px;
+  width: min(460px, 85vw);
+  max-height: 68vh;
+  font-size: 14px;
+}
+.snapshot-dialog form {
+  float: right;
+}
+.snapshot-dialog div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--dot);
+  padding: 6px 0;
+}
+.snapshot-dialog button {
+  width: auto;
+  padding: 0 10px;
+  color: var(--focus);
+  cursor: pointer;
+  border-radius: 8px;
+}
+h1::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 3px solid var(--focus);
+  border-radius: 50% 50% 50% 20%;
+  margin-right: 7px;
+  vertical-align: -2px;
+}
+.note,
+.zoom-panel {
+  background: var(--card);
+  border: 1px solid var(--dot);
+  box-shadow: var(--shadow);
+  border-radius: 14px;
+}
+.note {
+  width: 280px;
+  padding: 22px 24px 16px;
+}
+.mode-hand .react-flow__node,
+.mode-hand .react-flow__nodesselection {
+  pointer-events: none !important;
+}
+.mode-text .react-flow__pane {
+  cursor: crosshair;
+}
+.note:hover,
+.selected:not(.in-selected-container) .note,
+.note:focus-within {
+  border-color: var(--focus);
+}
+.note:focus-within {
+  outline: 2px solid var(--hover);
+}
+.note-text,
+.note textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 60px;
+  padding: 0;
+  border: none;
+  outline: none;
+  font:
+    500 19px/30px system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  resize: none;
+  field-sizing: content;
+}
+.note textarea {
+  user-select: text;
+}
+.note small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.react-flow .zoom-panel {
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 12px;
+}
+.zoom-panel button {
+  width: 32px;
+  height: 32px;
+  font-size: 18px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.zoom-panel svg {
+  display: block;
+  margin: auto;
+}
+.zoom-panel input {
+  user-select: text;
+  padding: 0;
+  text-align: center;
+  border: 1px solid var(--focus);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--control);
+}
+.zoom-panel .zoom-value {
+  box-sizing: border-box;
+  height: 32px;
+  width: 58px;
+  font:
+    600 13px system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.zoom-panel button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.note {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.note[data-fixed] {
+  box-sizing: border-box;
+}
+.note[data-fixed] :is(.note-text, textarea) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.note small {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.note-resize {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  background: var(--focus);
+  border: 2px solid var(--card);
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.group-frame {
+  position: relative;
+  box-sizing: border-box;
+  border: 2px solid var(--muted);
+  border-radius: 16px;
+  color: var(--ink);
+  padding: 8px 16px;
+}
+.group-frame.tinted {
+  background: color-mix(in srgb, var(--focus) 9%, transparent);
+}
+.group-frame.drop {
+  background: color-mix(in srgb, var(--focus) 26%, transparent);
+}
+.selected .group-frame {
+  border-color: var(--focus);
+}
+.group-title,
+.group-frame input {
+  font: 600 14px/24px system-ui;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  width: 100%;
+}
+.group-frame input {
+  color: var(--ink);
+  background: var(--card);
+}

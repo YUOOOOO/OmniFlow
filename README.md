@@ -4,7 +4,16 @@
 
 OmniFlow 的设计从一个本地文件夹开始。一个项目可以有多张画布，每张画布都记住你上次看到的位置。你可以缩小画布看清全局，也可以直接在缩小后的画布上编辑文字。
 
-> **项目进度** · 目前处于设计阶段。仓库中已有产品设计、技术方案和测试计划，暂时没有可运行的应用或安装包。欢迎参与早期设计讨论。
+> **项目进度** · 桌面版支持无边框窗口、画布缩放和平移、多文本节点与本地自动保存。从底栏工作区图标打开已有项目，或选择文件夹新建工作区。新建会独占创建 `.omniflow/`，请保留整个目录。重启恢复上次的工作区、画布、文本、节点位置、历史和背景。每张画布的中心和缩放比例保存在本机，切换工作区或正常重启后自动恢复。点击工作区菜单中的当前画布可居中全部内容，Ctrl+0 优先居中选中项。下文还包含未实现的产品计划。
+
+## 本地启动
+
+Windows 上已验证 Node.js 24 和 pnpm 10.28.2。在仓库根目录运行以下命令。
+
+```sh
+npx --yes pnpm@10.28.2 install --frozen-lockfile
+npx --yes pnpm@10.28.2 dev
+```
 
 [产品设计](docs/PRD.md) · [开发路线图](docs/ROADMAP.md) · [变更记录](CHANGELOG.md)
 
@@ -43,3 +52,7 @@ OmniFlow 选用 Electron、React 和 TypeScript 构建桌面应用，使用 Reac
 ## 许可证
 
 OmniFlow 的开源许可证尚未确定。第三方代码的许可条款仅适用于相应代码。
+
+## Windows 安装版更新
+
+正式版本将 apps/desktop/package.json 版本号递增为稳定版，运行 pnpm --filter @omniflow/desktop dist:win。在 YUOOOOO/OmniFlow 的 GitHub Releases 创建相应 v版本号 的正式发布，上传 apps/desktop/.local/release 下的安装程序、同名 .blockmap 和 latest.yml。保留上一版文件供差分下载。首次安装后，在设置 → 关于下载并重启安装更新。差分不可用时会下载完整安装包。

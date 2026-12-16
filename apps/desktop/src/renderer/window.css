@@ -1,0 +1,84 @@
+:root {
+  --surface: #fafbfd;
+  --dot: #dce1e9;
+  --ink: #263044;
+  --control: #424c60;
+  --hover: #26304412;
+  --danger: #c72737;
+  --on-danger: #fff;
+  --focus: #3669db;
+  --backdrop: #17203738;
+  --switch-knob: #fff;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #16191f;
+  --dot: #353c48;
+  --card: #21252e;
+  --ink: #edf1fa;
+  --control: #d3dae8;
+  --muted: #a6b1c6;
+  --hover: #c6d5ff16;
+  --focus: #90b4ff;
+  --backdrop: #07090e80;
+  --shadow: 0 4px 18px #0002, 0 1px 3px #0002;
+  --floating-shadow: 0 8px 28px #0004;
+  --switch-knob: #141a25;
+}
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: system-ui, sans-serif;
+  user-select: none;
+}
+#root {
+  height: 100vh;
+}
+h1 {
+  margin: 0;
+  position: fixed;
+  top: 7px;
+  left: 16px;
+  pointer-events: none;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+header:not(dialog header) {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  -webkit-app-region: drag;
+}
+button {
+  -webkit-app-region: no-drag;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 34px;
+  background: transparent;
+  border: none;
+  color: var(--control);
+}
+button:hover {
+  background: var(--hover);
+}
+.close:hover {
+  background: var(--danger);
+  color: var(--on-danger);
+}
+button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+button:has(> svg):focus {
+  outline: none;
+}
+button:has(> svg):focus-visible {
+  background: var(--active-tool);
+  color: var(--focus);
+}

@@ -1,0 +1,77 @@
+.shortcut-filters,
+.binding,
+.binding-conflict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.shortcut-filters input,
+.shortcut-filters select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--dot);
+  border-radius: 8px;
+  padding: 6px 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+.shortcut-filters input {
+  flex: 1 1 145px;
+}
+.shortcuts h4,
+.shortcuts p {
+  margin: 8px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.shortcuts h4 {
+  color: var(--focus);
+  margin-top: 14px;
+}
+.binding {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--dot);
+  overflow-wrap: anywhere;
+}
+.binding > span {
+  flex: 1 1 70px;
+  min-width: 0;
+}
+.binding button {
+  padding: 0 6px;
+  font-size: 12px;
+}
+.binding button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.binding .binding-key {
+  flex-wrap: wrap;
+  white-space: normal;
+  height: auto;
+  min-height: 30px;
+  max-width: 100%;
+  min-width: 66px;
+  background: var(--surface);
+  border: 1px solid var(--dot);
+  padding: 4px 8px;
+}
+.binding kbd {
+  font: inherit;
+  font-weight: 600;
+}
+.binding-key:hover,
+.binding-key[aria-pressed="true"],
+.binding-conflict button:last-child {
+  background: var(--active-tool);
+  color: var(--focus);
+}
+.binding-conflict {
+  flex: 1 1 100%;
+  justify-content: end;
+}
+.binding-conflict span {
+  width: 100%;
+}

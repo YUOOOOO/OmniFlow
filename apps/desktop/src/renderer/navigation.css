@@ -1,0 +1,86 @@
+
+.search-dialog {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--dot);
+  border-radius: 14px;
+  box-shadow: var(--floating-shadow);
+  font: 14px system-ui;
+}
+
+.search-dialog {
+  margin: 12vh auto auto;
+  width: min(640px, 90vw);
+  padding: 10px;
+  box-sizing: border-box;
+}
+.search-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.search-dialog header,
+.search-dialog nav,
+.search-dialog section button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-dialog input,
+.search-dialog button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  width: auto;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.search-dialog input {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+}
+.search-dialog button {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.search-dialog nav {
+  border-bottom: 1px solid var(--dot);
+  padding: 6px 0;
+  overflow: auto;
+}
+.search-dialog small {
+  color: var(--muted);
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 35%;
+}
+.search-dialog section {
+  overflow: auto;
+  max-height: 57vh;
+  padding-top: 6px;
+}
+.search-dialog section button {
+  width: 100%;
+  height: 40px;
+  text-align: left;
+}
+.search-dialog section button small:first-child {
+  margin: 0;
+  flex: none;
+}
+.search-dialog section span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-dialog button:hover,
+.search-dialog [aria-current="true"],
+.search-dialog [aria-pressed="true"] {
+  background: var(--active-tool);
+  color: var(--focus);
+}
+.search-dialog mark {
+  color: var(--focus);
+  background: transparent;
+  font-weight: 700;
+}

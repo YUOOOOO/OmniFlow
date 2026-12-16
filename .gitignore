@@ -1,1 +1,8 @@
 .alma-snapshots
+node_modules/
+out/
+dist/
+coverage/
+test-results/
+playwright-report/
+*.tsbuildinfo
