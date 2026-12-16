@@ -622,7 +622,6 @@ function CanvasView({ editor, session }: Props) {
       .filter((n) => n.group?.kind === "container" && selected.has(n.id))
       .map((n) => n.id),
   );
-  const [mapOpen, setMapOpen] = useState(true);
   const { hidden, locked } = layerState(displayed);
   const notes: Note[] = layerOrder(displayed)
     .filter((n) => !hidden.has(n.id))
@@ -996,46 +995,34 @@ function CanvasView({ editor, session }: Props) {
             ))}
           </Panel>
         )}
-        {mapOpen && (
-          <MiniMap<Note>
-            pannable
-            ariaLabel={zh ? "画布小地图" : "Canvas minimap"}
-            style={{
-              width: 174,
-              height: 110,
-              bottom: 98,
-              right: 6,
-              borderRadius: 12,
-              overflow: "hidden",
-              boxShadow: "var(--floating-shadow)",
-            }}
-            bgColor="var(--card)"
-            nodeColor={(node) =>
-              node.selected
-                ? "var(--focus)"
-                : node.data.group
-                  ? "var(--dot)"
-                  : "var(--muted)"
-            }
-            maskColor="color-mix(in srgb,var(--card) 60%,transparent)"
-            maskStrokeColor="var(--focus)"
-            maskStrokeWidth={2}
-            onClick={(_, point) =>
-              void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() })
-            }
-          />
-        )}
-        <Panel position="bottom-right" className="map-toggle">
-          <button aria-expanded={mapOpen} onClick={() => setMapOpen(!mapOpen)}>
-            {mapOpen
-              ? zh
-                ? "收起小地图"
-                : "Hide minimap"
-              : zh
-                ? "小地图"
-                : "Minimap"}
-          </button>
-        </Panel>
+        <MiniMap<Note>
+          pannable
+          ariaLabel={zh ? "画布小地图" : "Canvas minimap"}
+          style={{
+            width: 174,
+            height: 110,
+            bottom: 76,
+            right: 0,
+            margin: 0,
+            borderRadius: 12,
+            overflow: "hidden",
+            boxShadow: "var(--floating-shadow)",
+          }}
+          bgColor="var(--card)"
+          nodeColor={(node) =>
+            node.selected
+              ? "var(--focus)"
+              : node.data.group
+                ? "var(--dot)"
+                : "var(--muted)"
+          }
+          maskColor="color-mix(in srgb,var(--card) 60%,transparent)"
+          maskStrokeColor="var(--focus)"
+          maskStrokeWidth={2}
+          onClick={(_, point) =>
+            void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() })
+          }
+        />
         <ZoomPanel />
         <CanvasToolbar
           navigate={editor.navigate}

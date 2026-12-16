@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T27 P03 小地图贴边
+
+基于 bec9033，Canvas.tsx 移除开关及状态，小地图固定在右侧缩放栏上方，canvas.css 清理按钮样式。同步 DESIGN、PROGRESS、CHANGELOG。类型和构建通过，已核对开关引用移除。未做桌面自动实拖，待人工确认间距；回退 revert 本提交。
+
 ## 2026-12-16 · Codex · T27 P03 小地图按钮
 
 eb9728f 构建样式复现收起小地图文字超出 46px 按钮。canvas.css 为 map-toggle 按钮按内容定宽。构建通过，Chromium 1219 无头加载构建样式和对应按钮结构，400px 宽 DPR 1 和 1.25 下中英文两态文字范围均在按钮内。同步 PROGRESS 和 CHANGELOG。未自动操作桌面，待人工复验，回退 revert 本提交。
