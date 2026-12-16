@@ -23,6 +23,7 @@ declare global {
 // Keep a synchronous draft so blur, native close and a pending IPC reply see the same edits.
 export class Editor {
   session?: Session;
+  searchTarget?: { canvasId: string; nodeId: string };
   private base?: TextHistory;
   private dirty = false;
   private timer?: number;
@@ -103,7 +104,7 @@ export class Editor {
     this.busy = true;
     this.render();
   }
-  private async switchTo(request: Navigation) {
+  private async switchTo(request: Navigation, nodeId?: string) {
     this.lock();
     try {
       if (!(await this.flush())) return;
@@ -114,6 +115,9 @@ export class Editor {
       }
       this.problem = undefined;
       if (result.value) {
+        this.searchTarget = nodeId
+          ? { canvasId: result.value.document.canvasId, nodeId }
+          : undefined;
         this.session = result.value;
         this.base = undefined;
         if (result.value.fallback) this.problem = "fallback";
@@ -125,9 +129,9 @@ export class Editor {
       this.render();
     }
   }
-  navigate = (request: Navigation) => {
+  navigate = (request: Navigation, nodeId?: string) => {
     if (this.busy) return;
-    this.switching = this.switchTo(request).finally(() => {
+    this.switching = this.switchTo(request, nodeId).finally(() => {
       this.switching = undefined;
     });
   };

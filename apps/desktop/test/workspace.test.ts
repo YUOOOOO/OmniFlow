@@ -153,3 +153,27 @@ test("a missing recent directory falls back without recreating it", () => {
   });
   expect(() => readFileSync(folder)).toThrow(/ENOENT/);
 });
+
+test("search snapshots exclude undo history, active canvas and foreign workspaces", () => {
+  const first = store.navigate(start)!.document;
+  const edited = applyTextCommand(first.history, {
+    type: "edit",
+    id: "sample",
+    text: "old phrase",
+  });
+  store.save({
+    ...first,
+    history: applyTextCommand(edited, {
+      type: "edit",
+      id: "sample",
+      text: "title\nneedle",
+    }),
+  });
+  store.navigate({ type: "newCanvas", ...defaults });
+  const result = store.search(first.workspaceId);
+  expect(result).toHaveLength(1);
+  expect(result[0].id).toBe(first.canvasId);
+  expect(result[0].nodes[0].text).toContain("needle");
+  expect(JSON.stringify(result)).not.toContain("old phrase");
+  expect(() => store.search("wrong")).toThrow();
+});

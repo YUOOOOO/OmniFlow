@@ -4,6 +4,7 @@ import type { WorkspaceBridge } from "../workspace";
 
 const workspace: WorkspaceBridge = {
   navigate: (request) => ipcRenderer.invoke("workspace:navigate", request),
+  search: (id) => ipcRenderer.invoke("workspace:search", id),
   save: (document) => ipcRenderer.invoke("workspace:save", document),
   onClose(callback) {
     const listener = (_event: unknown, token: unknown) => {

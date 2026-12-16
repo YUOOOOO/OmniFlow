@@ -1,4 +1,4 @@
-import { Navigation } from "./Navigation";
+import { WorkspaceSearch } from "./Navigation";
 import { alignDrag, type Guides } from "./smartGuides";
 import { minZoom, maxZoom, parseZoom } from "./zoom";
 import { useLayoutEffect, useState, useRef, type PointerEvent } from "react";
@@ -1038,19 +1038,11 @@ function CanvasView({ editor, session }: Props) {
           dragging={dragging}
         />
       </ReactFlow>
-      <Navigation
-        nodes={source}
-        selected={selected}
-        dispatch={dispatch}
+      <WorkspaceSearch
+        editor={editor}
+        documentState={session.document}
         select={setSelected}
         reveal={setRevealed}
-        storageKey={
-          "omniflow.bookmarks.v1:" +
-          JSON.stringify([
-            session.document.workspaceId,
-            session.document.canvasId,
-          ])
-        }
       />
       {menu && (
         <BackgroundMenu

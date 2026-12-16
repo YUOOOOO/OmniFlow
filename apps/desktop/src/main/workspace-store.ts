@@ -245,6 +245,44 @@ export class WorkspaceStore {
       request.type === "newCanvas" ? request : undefined,
     );
   }
+  search(workspaceId: unknown) {
+    const entry = this.entries[0];
+    check(entry && this.revision !== undefined && workspaceId === entry.id);
+    const { file, id } = metadata(entry.path);
+    check(id === entry.id, "conflict");
+    return database(
+      file,
+      (db) => {
+        verify(db, id);
+        return db
+          .prepare(
+            "SELECT id,name,json_extract(history,'$.current.nodes') AS nodes FROM canvases WHERE id<>? ORDER BY rowid",
+          )
+          .all(entry.canvasId)
+          .map((row) => {
+            check(
+              typeof row.id === "string" &&
+                typeof row.name === "string" &&
+                typeof row.nodes === "string",
+            );
+            const items: unknown = JSON.parse(row.nodes);
+            check(Array.isArray(items));
+            const nodes = items.map((item) => {
+              check(
+                record(item) &&
+                  typeof item.id === "string" &&
+                  typeof item.text === "string" &&
+                  (item.groupId === undefined ||
+                    typeof item.groupId === "string"),
+              );
+              return { id: item.id, text: item.text, groupId: item.groupId };
+            });
+            return { id: row.id, name: row.name, nodes };
+          });
+      },
+      true,
+    );
+  }
   save(value: unknown) {
     validateDocument(value);
     const entry = this.entries[0];

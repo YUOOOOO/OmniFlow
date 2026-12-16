@@ -1,456 +1,280 @@
-import { useState, useLayoutEffect, useRef } from "react";
+import { useState, useRef, useLayoutEffect, useMemo } from "react";
 import { useReactFlow } from "@xyflow/react";
-import {
-  layerOrder,
-  layerState,
-  type TextNode,
-  type TextCommand,
-} from "@omniflow/core";
 import { commands, useCommands } from "./commands";
 import { usePreferences } from "./preferences";
-import { minZoom, maxZoom } from "./zoom";
+import type { Editor } from "./Workspace";
+import type { SearchCanvas, DocumentState } from "../workspace";
 import "./navigation.css";
-
-type Bookmark = { name: string; x: number; y: number; zoom: number };
-function loadMarks(key: string): Bookmark[] {
-  try {
-    const data: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    if (Array.isArray(data))
-      return data.filter(
-        (m) =>
-          m &&
-          typeof m.name === "string" &&
-          m.name.trim() &&
-          Number.isFinite(m.x) &&
-          Number.isFinite(m.y) &&
-          Number.isFinite(m.zoom) &&
-          m.zoom >= minZoom &&
-          m.zoom <= maxZoom,
-      );
-  } catch {
-    return [];
-  }
-  return [];
-}
-function Bookmarks({ storageKey }: { storageKey: string }) {
-  const { zh } = usePreferences();
-  const flow = useReactFlow();
-  const [marks, setMarks] = useState(() => loadMarks(storageKey));
-  const [name, setName] = useState("");
-  const [failed, setFailed] = useState(false);
-  function save(next: Bookmark[]) {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
-      setMarks(next);
-      setFailed(false);
-      return true;
-    } catch {
-      setFailed(true);
-      return false;
+const scopes = ["all", "canvas", "node", "text"] as const;
+type Scope = (typeof scopes)[number];
+type Hit = {
+  kind: Exclude<Scope, "all">;
+  canvas: string;
+  node?: string;
+  label: string;
+  path: string;
+};
+function find(canvases: SearchCanvas[], term: string, scope: Scope) {
+  const hits: Hit[] = [];
+  const query = term.toLowerCase();
+  for (const c of canvases) {
+    if (
+      (scope === "all" || scope === "canvas") &&
+      c.name.toLowerCase().includes(query)
+    )
+      hits.push({ kind: "canvas", canvas: c.id, label: c.name, path: "" });
+    if (scope === "canvas" || (!term && scope === "all")) continue;
+    const parents = new Map(c.nodes.map((n) => [n.id, n.text]));
+    for (const n of c.nodes) {
+      const title = n.text.trim().split("\n", 1)[0] || n.id;
+      const path = [c.name, n.groupId && parents.get(n.groupId)]
+        .filter(Boolean)
+        .join(" / ");
+      const match =
+        title.toLowerCase().includes(query) ||
+        n.id.toLowerCase().includes(query);
+      if ((scope === "node" || scope === "all") && match)
+        hits.push({
+          kind: "node",
+          canvas: c.id,
+          node: n.id,
+          label: title,
+          path,
+        });
+      if (scope === "node" || !term) continue;
+      const lines = n.text.split("\n");
+      for (const [i, line] of lines.entries()) {
+        const index = line.toLowerCase().indexOf(query);
+        if (index < 0 || (i === 0 && scope === "all" && match)) continue;
+        hits.push({
+          kind: "text",
+          canvas: c.id,
+          node: n.id,
+          label:
+            (index > 30 ? "…" : "") +
+            line.slice(Math.max(0, index - 30), index + term.length + 65),
+          path: path + " · " + (i + 1),
+        });
+      }
     }
   }
-  function move(i: number, offset: number) {
-    const next = marks.slice();
-    const [entry] = next.splice(i, 1);
-    next.splice(i + offset, 0, entry);
-    save(next);
-  }
-  const label = zh ? "书签名称" : "Bookmark name";
-  return (
-    <>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!name.trim()) return;
-          const { x, y, zoom } = flow.getViewport();
-          if (
-            save([
-              ...marks,
-              {
-                name: name.trim(),
-                x: (window.innerWidth / 2 - x) / zoom,
-                y: (window.innerHeight / 2 - y) / zoom,
-                zoom,
-              },
-            ])
-          )
-            setName("");
-        }}
-      >
-        <input
-          aria-label={label}
-          placeholder={label}
-          maxLength={100}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <button disabled={!name.trim()}>{zh ? "保存视角" : "Save view"}</button>
-      </form>
-      {failed && (
-        <p role="alert">{zh ? "无法保存书签" : "Cannot save bookmarks"}</p>
-      )}
-      <div className="nav-list">
-        {marks.map((m, i) => (
-          <div className="nav-row" key={i}>
-            <button
-              className="nav-name"
-              title={m.name}
-              onClick={() =>
-                void flow.setCenter(m.x, m.y, { zoom: m.zoom, duration: 250 })
-              }
-            >
-              {m.name}
-            </button>
-            <button
-              disabled={!i}
-              aria-label={zh ? "上移" : "Move up"}
-              onClick={() => move(i, -1)}
-            >
-              ↑
-            </button>
-            <button
-              disabled={i === marks.length - 1}
-              aria-label={zh ? "下移" : "Move down"}
-              onClick={() => move(i, 1)}
-            >
-              ↓
-            </button>
-            <button
-              aria-label={zh ? "删除书签" : "Delete bookmark"}
-              onClick={() => save(marks.filter((_, j) => i !== j))}
-            >
-              ×
-            </button>
-          </div>
-        ))}
-      </div>
-    </>
-  );
+  return hits;
 }
-type Props = {
-  nodes: readonly TextNode[];
-  selected: ReadonlySet<string>;
-  dispatch: (command: TextCommand) => void;
-  select: (ids: Set<string>) => void;
-  reveal: (id?: string) => void;
-  storageKey: string;
-};
-export function Navigation({
-  nodes,
-  selected,
-  dispatch,
+export function WorkspaceSearch({
+  editor,
+  documentState,
   select,
   reveal,
-  storageKey,
-}: Props) {
+}: {
+  editor: Editor;
+  documentState: DocumentState;
+  select: (ids: Set<string>) => void;
+  reveal: (id?: string) => void;
+}) {
   const { zh } = usePreferences();
   const flow = useReactFlow();
   const { hints } = useCommands();
-  const [page, setPage] = useState<"outline" | "marks">();
-  const [query, setQuery] = useState("");
-  const [current, setCurrent] = useState<string>();
-  const [editing, setEditing] = useState<string>();
-  const [folded, setFolded] = useState(new Set<string>());
+  const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLDivElement>(null);
-  const title = zh ? "画布大纲" : "Outline";
-  const marks = zh ? "视角书签" : "Bookmarks";
-  const find = zh ? "搜索画布" : "Find on canvas";
-  const { hidden, locked } = layerState(nodes);
-  const ordered = layerOrder(nodes);
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const term = query.trim().toLowerCase();
-  const results = term
-    ? ordered.filter((n) => n.text.toLowerCase().includes(term))
-    : ordered.filter((n) => !n.groupId || !folded.has(n.groupId));
-  const index = results.findIndex((n) => n.id === current);
-  useLayoutEffect(
-    () =>
-      commands.register({
-        id: "canvasFind",
-        category: "view",
-        name: { zh: "搜索画布", en: "Find on canvas" },
-        defaults: ["Ctrl+F"],
-        run() {
-          setPage("outline");
-          input.current?.select();
-        },
-      }),
-    [],
+  const [query, setQuery] = useState("");
+  const [scope, setScope] = useState<Scope>("all");
+  const [active, setActive] = useState(0);
+  const [others, setOthers] = useState<SearchCanvas[]>([]);
+  const [error, setError] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const current = documentState.history.current;
+  const term = query.trim();
+  const results = useMemo(
+    () => find([current, ...others], term, scope),
+    [current, others, term, scope],
   );
+  const labels = zh
+    ? { all: "全部", canvas: "画布", node: "节点", text: "文字" }
+    : { all: "All", canvas: "Canvases", node: "Nodes", text: "Text" };
+  const title = zh ? "搜索工作区" : "Search workspace";
+  function locate(id: string) {
+    const n = current.nodes.find((n) => n.id === id);
+    if (!n) return;
+    const parent = current.nodes.find((p) => p.id === n.groupId);
+    const target =
+      n.hidden || parent?.hidden ? (parent && !parent.hidden ? parent : n) : n;
+    reveal(target.groupId);
+    select(new Set([target.id]));
+    void flow.setCenter(target.position.x, target.position.y, {
+      zoom: Math.max(flow.getZoom(), 0.75),
+      duration: 180,
+    });
+  }
   useLayoutEffect(() => {
-    if (page === "outline") input.current?.focus();
-  }, [page]);
+    const target = editor.searchTarget;
+    if (!target || target.canvasId !== current.id) return;
+    const frame = requestAnimationFrame(() => {
+      editor.searchTarget = undefined;
+      locate(target.nodeId);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [current.id, editor]);
   useLayoutEffect(() => {
-    list.current
+    let last = 0;
+    let alive = true;
+    function open() {
+      if (!dialog.current) return;
+      dialog.current.showModal();
+      input.current?.select();
+      setLoading(true);
+      setError(false);
+      window.workspace
+        .search(documentState.workspaceId)
+        .then((result) => {
+          if (!alive) return;
+          if (result.ok) setOthers(result.value);
+          else setError(true);
+        })
+        .catch(() => setError(true))
+        .finally(() => setLoading(false));
+    }
+    function shift(e: KeyboardEvent) {
+      if (
+        e.repeat ||
+        e.isComposing ||
+        dialog.current?.open ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      )
+        return;
+      if (e.key !== "Shift") {
+        last = 0;
+        return;
+      }
+      if (last && e.timeStamp - last < 380) {
+        open();
+        last = 0;
+      } else last = e.timeStamp;
+    }
+    window.addEventListener("keydown", shift);
+    const dispose = commands.register({
+      id: "canvasFind",
+      name: { zh: "搜索工作区", en: "Search workspace" },
+      category: "view",
+      defaults: ["Ctrl+F"],
+      run: open,
+    });
+    return () => {
+      alive = false;
+      dispose();
+      window.removeEventListener("keydown", shift);
+    };
+  }, [documentState.workspaceId]);
+  useLayoutEffect(() => {
+    dialog.current
       ?.querySelector("[aria-current=true]")
       ?.scrollIntoView({ block: "nearest" });
-  }, [selected, page, current]);
-  function close() {
-    setPage(undefined);
-    setQuery("");
-    setCurrent(undefined);
-    setEditing(undefined);
-    reveal();
-  }
-  function locate(n: TextNode, focus: boolean) {
-    setCurrent(n.id);
-    if (hidden.has(n.id)) return;
-    reveal(n.groupId);
-    select(new Set([n.id]));
-    if (focus) {
-      const id = n.id;
-      requestAnimationFrame(() => {
-        const el = document.querySelector(
-          '.react-flow__node[data-id="' + CSS.escape(id) + '"]',
-        );
-        el?.animate(
-          [
-            { outline: "3px solid var(--focus)", outlineOffset: "6px" },
-            { outline: "0 solid transparent", outlineOffset: "16px" },
-          ],
-          900,
-        );
-      });
-    }
-    if (focus)
-      void flow.setCenter(n.position.x, n.position.y, {
-        zoom: flow.getZoom(),
-        duration: 180,
-      });
-  }
-  function step(delta: number) {
-    if (!results.length) return;
-    const i =
-      index === -1
-        ? delta === 1
-          ? 0
-          : results.length - 1
-        : (index + delta + results.length) % results.length;
-    locate(results[i], true);
+  }, [active, results]);
+  function choose(hit: Hit) {
+    dialog.current?.close();
+    if (hit.canvas !== current.id)
+      editor.navigate({ type: "canvas", id: hit.canvas }, hit.node);
+    else if (hit.node) locate(hit.node);
   }
   return (
-    <aside
-      className="canvas-nav"
-      aria-label={title}
-      onKeyDown={(e) => {
-        if (e.nativeEvent.isComposing) return;
-        if (e.key === "Escape") {
+    <>
+      <button
+        className="search-launch"
+        {...hints("canvasFind", title)}
+        onClick={() => commands.execute("canvasFind")}
+      >
+        {title}
+      </button>
+      <dialog
+        className="search-dialog"
+        ref={dialog}
+        aria-label={title}
+        onKeyDown={(e) => {
+          if (e.nativeEvent.isComposing) return;
           e.stopPropagation();
-          if (editing) setEditing(undefined);
-          else close();
-        }
-      }}
-    >
-      <div className="nav-row">
-        <button
-          aria-pressed={page === "outline"}
-          onClick={() => setPage("outline")}
-        >
-          {title}
-        </button>
-        <button
-          aria-pressed={page === "marks"}
-          onClick={() => {
-            close();
-            setPage("marks");
-          }}
-        >
-          {marks}
-        </button>
-        {page && (
-          <button aria-label={zh ? "收起" : "Close"} onClick={close}>
-            ×
-          </button>
-        )}
-      </div>
-      {page === "marks" && <Bookmarks storageKey={storageKey} />}
-      {page === "outline" && (
-        <>
-          <div className="nav-row">
-            <input
-              type="search"
-              ref={input}
-              {...hints("canvasFind", find)}
-              aria-label={find}
-              placeholder={find}
-              value={query}
-              onChange={(e) => {
-                const value = e.target.value;
-                setQuery(value);
-                setCurrent(undefined);
-                const q = value.trim().toLowerCase();
-                const first =
-                  q && ordered.find((n) => n.text.toLowerCase().includes(q));
-                if (first) locate(first, true);
-                else reveal();
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing && term) {
-                  e.preventDefault();
-                  step(e.shiftKey ? -1 : 1);
-                }
-              }}
-            />
-            {term && (
-              <>
-                <span aria-live="polite">
-                  {index + 1}/{results.length}
-                </span>
-                <button
-                  aria-label={zh ? "上一项" : "Previous"}
-                  onClick={() => step(-1)}
-                >
-                  ↑
-                </button>
-                <button
-                  aria-label={zh ? "下一项" : "Next"}
-                  onClick={() => step(1)}
-                >
-                  ↓
-                </button>
-              </>
-            )}
-          </div>
-          <div className="nav-list" ref={list}>
-            {results.map((n) => {
-              const active = term ? current === n.id : selected.has(n.id);
-              const parent = n.groupId ? byId.get(n.groupId) : undefined;
-              const text = n.text.trim() || (zh ? "空白节点" : "Empty node");
-              const ids = new Set([n.id]);
-              return (
-                <div key={n.id} className={n.groupId ? "nav-child" : ""}>
-                  <div className="nav-row" aria-current={active}>
-                    {n.group && !term && (
-                      <button
-                        aria-label={zh ? "切换分组" : "Toggle group"}
-                        aria-expanded={!folded.has(n.id)}
-                        onClick={() => {
-                          const next = new Set(folded);
-                          if (next.has(n.id)) next.delete(n.id);
-                          else next.add(n.id);
-                          setFolded(next);
-                        }}
-                      >
-                        {folded.has(n.id) ? "▸" : "▾"}
-                      </button>
-                    )}
-                    <button
-                      className="nav-name"
-                      title={text}
-                      onClick={() => locate(n, !!term)}
-                      onDoubleClick={() => locate(n, true)}
-                    >
-                      {n.group
-                        ? n.group.kind === "container"
-                          ? "▣ "
-                          : "◫ "
-                        : ""}
-                      {text}
-                    </button>
-                    <button
-                      disabled={!!parent?.hidden}
-                      onClick={() => {
-                        dispatch({
-                          type: "layer",
-                          ids,
-                          action: n.hidden ? "show" : "hide",
-                        });
-                        select(new Set());
-                      }}
-                    >
-                      {hidden.has(n.id)
-                        ? zh
-                          ? "显示"
-                          : "Show"
-                        : zh
-                          ? "隐藏"
-                          : "Hide"}
-                    </button>
-                    <button
-                      disabled={!!parent?.locked}
-                      onClick={() =>
-                        dispatch({
-                          type: "layer",
-                          ids,
-                          action: n.locked ? "unlock" : "lock",
-                        })
-                      }
-                    >
-                      {locked.has(n.id)
-                        ? zh
-                          ? "解锁"
-                          : "Unlock"
-                        : zh
-                          ? "锁定"
-                          : "Lock"}
-                    </button>
-                  </div>
-                  {active && (
-                    <div className="nav-row">
-                      {editing === n.id ? (
-                        <form
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const value = String(
-                              new FormData(e.currentTarget).get("text"),
-                            );
-                            if (
-                              n.group &&
-                              (!value.trim() || value.length > 256)
-                            )
-                              return;
-                            dispatch({ type: "edit", id: n.id, text: value });
-                            setEditing(undefined);
-                          }}
-                        >
-                          <textarea
-                            name="text"
-                            aria-label={zh ? "名称或正文" : "Name or text"}
-                            autoFocus
-                            defaultValue={n.text}
-                            maxLength={n.group ? 256 : undefined}
-                          />
-                          <button>{zh ? "保存" : "Save"}</button>
-                        </form>
-                      ) : (
-                        <>
-                          <button
-                            disabled={locked.has(n.id)}
-                            onClick={() => setEditing(n.id)}
-                          >
-                            {n.group
-                              ? zh
-                                ? "重命名"
-                                : "Rename"
-                              : zh
-                                ? "编辑正文"
-                                : "Edit text"}
-                          </button>
-                          <button
-                            onClick={() =>
-                              dispatch({ type: "layer", ids, action: "raise" })
-                            }
-                          >
-                            {zh ? "上移一层" : "Raise"}
-                          </button>
-                          <button
-                            onClick={() =>
-                              dispatch({ type: "layer", ids, action: "lower" })
-                            }
-                          >
-                            {zh ? "下移一层" : "Lower"}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  )}
-                </div>
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            if (results.length)
+              setActive(
+                (active + (e.key === "ArrowDown" ? 1 : -1) + results.length) %
+                  results.length,
               );
-            })}
-          </div>
-        </>
-      )}
-    </aside>
+          }
+          if (
+            e.key === "Enter" &&
+            e.target === input.current &&
+            results[active]
+          )
+            choose(results[active]);
+        }}
+      >
+        <header>
+          <input
+            ref={input}
+            type="search"
+            aria-label={title}
+            placeholder={
+              zh ? "搜索画布、节点或文字" : "Find canvases, nodes or text"
+            }
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActive(0);
+            }}
+          />
+          <button onClick={() => dialog.current?.close()}>Esc</button>
+        </header>
+        <nav>
+          {scopes.map((key) => (
+            <button
+              key={key}
+              aria-pressed={key === scope}
+              onClick={() => {
+                setScope(key);
+                setActive(0);
+                input.current?.focus();
+              }}
+            >
+              {labels[key]}
+            </button>
+          ))}
+          <small>{results.length}</small>
+        </nav>
+        {error && (
+          <p role="alert">
+            {zh ? "其他画布读取失败" : "Could not load other canvases"}
+          </p>
+        )}
+        <section>
+          {results.map((hit, i) => {
+            const pos = hit.label.toLowerCase().indexOf(term.toLowerCase());
+            return (
+              <button
+                key={i}
+                aria-current={i === active}
+                onClick={() => choose(hit)}
+              >
+                <small>{labels[hit.kind]}</small>
+                <span>
+                  {term && pos >= 0 ? (
+                    <>
+                      {hit.label.slice(0, pos)}
+                      <mark>{hit.label.slice(pos, pos + term.length)}</mark>
+                      {hit.label.slice(pos + term.length)}
+                    </>
+                  ) : (
+                    hit.label
+                  )}
+                </span>
+                <small>{hit.path}</small>
+              </button>
+            );
+          })}
+          {!results.length && (
+            <p>{loading ? "…" : zh ? "没有匹配结果" : "No matches"}</p>
+          )}
+        </section>
+      </dialog>
+    </>
   );
 }

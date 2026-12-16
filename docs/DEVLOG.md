@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T28 P01/P03 工作区搜索
+
+bb8b031 上按用户调整隐藏大纲与书签。Navigation、Canvas、Workspace 负责检索和跳转，workspace、preload、IPC、store 增加只读 search，校验当前工作区，旧存档兼容。同步 PRD、DESIGN、PROGRESS、CHANGELOG。workspace.test.ts 覆盖历史排除和工作区隔离，类型、Vitest、构建通过。未桌面自动实测，大工作区打开搜索时读取其他画布可能延迟。待人工复验，回退 revert 本提交。
+
 ## 2026-12-16 · Codex · T28–T30 P03/P05/P07
 
 d31a8df 上新增 Navigation.tsx、navigation.css，Canvas.tsx 接入搜索、折叠成员临时展示、大纲与本地书签，复用快捷键和历史命令。同步 PRD、DESIGN、PROGRESS、CHANGELOG。递归类型、现有 Vitest 和构建通过。新面板未做端到端和重启验证，待人工检查搜索、双向选择及书签持久化。回退 revert 本次提交。

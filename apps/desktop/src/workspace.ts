@@ -23,7 +23,16 @@ export type Session = {
 };
 export type Failure = "invalid" | "version" | "conflict" | "storage" | "exists";
 export type Result<T> = { ok: true; value: T } | { ok: false; error: Failure };
+export type SearchCanvas = {
+  id: string;
+  name: string;
+  nodes: readonly Pick<
+    import("@omniflow/core").TextNode,
+    "id" | "text" | "groupId"
+  >[];
+};
 export interface WorkspaceBridge {
+  search(workspaceId: string): Promise<Result<SearchCanvas[]>>;
   navigate(request: Navigation): Promise<Result<Session | null>>;
   save(document: DocumentState): Promise<Result<number>>;
   onClose(request: (token: string) => void): () => void;
