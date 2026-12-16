@@ -1,0 +1,193 @@
+import {
+  memo,
+  useDeferredValue,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import Markdown, { type Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { usePreferences } from "./preferences";
+import "./markdown.css";
+
+export type NoteMode = "edit" | "split" | "preview";
+const modes = [
+  ["edit", "编辑", "Edit"],
+  ["split", "分栏", "Split"],
+  ["preview", "预览", "Preview"],
+] as const;
+const formats = [
+  ["H", "标题", "Heading", "## ", ""],
+  ["B", "加粗", "Bold", "**", "**"],
+  ["I", "斜体", "Italic", "*", "*"],
+  ["S", "删除线", "Strike", "~~", "~~"],
+  ["•", "列表", "List", "- ", ""],
+  ["☑", "待办", "Task", "- [ ] ", ""],
+  ["❯", "引用", "Quote", "> ", ""],
+  ["<>", "代码", "Code", "`", "`"],
+] as const;
+
+// Adapted from Cate MarkdownCodeBlock / MarkdownPreview (MIT, see Cate-LICENSE.txt).
+function CodeBlock({ children }: { children?: ReactNode }) {
+  const { zh } = usePreferences();
+  const ref = useRef<HTMLPreElement>(null);
+  const [state, setState] = useState<"copy" | "copied" | "failed">("copy");
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(ref.current?.textContent ?? "");
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+  }
+  const labels = {
+    copy: zh ? "复制代码" : "Copy code",
+    copied: zh ? "已复制" : "Copied",
+    failed: zh ? "重试复制" : "Retry copy",
+  };
+  return (
+    <div className="md-code">
+      <button onClick={copy} onBlur={() => setState("copy")}>
+        {labels[state]}
+      </button>
+      <pre ref={ref}>{children}</pre>
+    </div>
+  );
+}
+const components: Components = {
+  pre: CodeBlock,
+  table: ({ children }) => (
+    <div className="md-table">
+      <table>{children}</table>
+    </div>
+  ),
+  a: ({ href, children }) => (
+    <span className="md-link" title={href}>
+      {children}
+    </span>
+  ),
+  img: ({ alt, src }) => <span title={src}>{alt || src}</span>,
+};
+const Preview = memo(function Preview({ text }: { text: string }) {
+  return (
+    <div className="md-preview" tabIndex={0}>
+      <Markdown skipHtml remarkPlugins={[remarkGfm]} components={components}>
+        {text}
+      </Markdown>
+    </div>
+  );
+});
+
+export function MarkdownNote({
+  mode,
+  setMode,
+  text,
+  locked,
+  commit,
+  exitResize,
+}: {
+  mode: NoteMode;
+  setMode: (mode: NoteMode) => void;
+  text: string;
+  locked: boolean;
+  commit: (text: string, finished: boolean) => void;
+  exitResize: () => void;
+}) {
+  const { zh } = usePreferences();
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const preview = useDeferredValue(text);
+  function format(index: number) {
+    const area = editor.current;
+    if (!area || locked) return;
+    const [, , , prefix, suffix] = formats[index];
+    const end = area.selectionEnd;
+    const start = suffix
+      ? area.selectionStart
+      : text.lastIndexOf("\n", area.selectionStart - 1) + 1;
+    const selected = text.slice(start, end);
+    const replacement = suffix
+      ? prefix + selected + suffix
+      : selected
+          .split("\n")
+          .map((line) => prefix + line)
+          .join("\n");
+    area.focus();
+    area.setSelectionRange(start, end);
+    // Chromium preserves the native undo stack for insertText.
+    if (!document.execCommand("insertText", false, replacement)) {
+      area.setRangeText(replacement, start, end, "end");
+      commit(area.value, false);
+    }
+    area.setSelectionRange(
+      start + prefix.length,
+      start + replacement.length - suffix.length,
+    );
+  }
+  return (
+    <div
+      className="md-note nodrag nopan nowheel nokey"
+      onFocusCapture={exitResize}
+      onPointerDown={exitResize}
+    >
+      <div className="md-bar">
+        {modes.map(([id, cn, en]) => (
+          <button
+            key={id}
+            aria-pressed={mode === id}
+            onClick={() => setMode(id)}
+          >
+            {zh ? cn : en}
+          </button>
+        ))}
+        {mode !== "preview" && !locked && (
+          <div className="md-format">
+            {formats.map(([icon, cn, en], index) => (
+              <button
+                key={en}
+                title={zh ? cn : en}
+                aria-label={zh ? cn : en}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => format(index)}
+              >
+                {icon}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="md-body">
+        {mode !== "preview" && (
+          <textarea
+            ref={editor}
+            aria-label={zh ? "笔记内容" : "Note content"}
+            placeholder={zh ? "开始写 Markdown…" : "Write Markdown…"}
+            readOnly={locked}
+            value={text}
+            onChange={(e) => commit(e.target.value, false)}
+            onBlur={(e) => commit(e.target.value, true)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Escape") {
+                e.preventDefault();
+                const dialog = e.currentTarget.closest("dialog");
+                if (dialog) dialog.close();
+                else e.currentTarget.blur();
+              }
+              if (
+                (e.ctrlKey || e.metaKey) &&
+                !e.shiftKey &&
+                !e.altKey &&
+                ["b", "i"].includes(e.key.toLowerCase())
+              ) {
+                e.preventDefault();
+                format(e.key.toLowerCase() === "b" ? 1 : 2);
+              }
+            }}
+          />
+        )}{" "}
+        {mode !== "edit" && <Preview text={preview} />}
+      </div>
+    </div>
+  );
+}

@@ -1,4 +1,10 @@
-# omni-test 复用清单
+# 复用清单
+
+## P12 Cate Markdown
+
+[0-AI-UG/cate 2.2.0-beta.6 · bf56e4c](https://github.com/0-AI-UG/cate/tree/bf56e4c/src/shells/desktop/ui/panels/editor) 的 MarkdownPreview.tsx、MarkdownCodeBlock.tsx 适配到桌面 MarkdownNote.tsx。MIT 版权与许可随 Cate-LICENSE.txt 分发。沿用 react-markdown 10.1.0 解析及 remark-gfm 4.0.1 表格、任务列表等扩展，均为 MIT。替换解析器需重验表格、代码、链接及原始 HTML 处理。正文使用现有文本命令，预览链接显示目标，图片显示替代文本。文件服务待接入。
+
+## omni-test 复用清单
 
 参考目录 F:/workspace/omni-test，核对时 HEAD 为 752998c9。下表是候选范围，尚未移植。旧仓库保持只读。
 

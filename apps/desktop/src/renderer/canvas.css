@@ -64,7 +64,7 @@
   cursor: pointer;
   border-radius: 8px;
 }
-h1::before {
+#root > h1::before {
   content: "";
   display: inline-block;
   width: 10px;

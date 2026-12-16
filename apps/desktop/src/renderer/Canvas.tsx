@@ -1,3 +1,4 @@
+import { MarkdownNote, type NoteMode } from "./MarkdownNote";
 import { WorkspaceSearch } from "./Navigation";
 import { alignDrag, type Guides } from "./smartGuides";
 import { minZoom, maxZoom, parseZoom } from "./zoom";
@@ -354,25 +355,21 @@ function NoteWindow({
     data.exitResize();
     const el = dialog.current!;
     if (el.open) el.close();
-    else el.showModal();
+    else {
+      setFocused(true);
+      el.showModal();
+    }
   }
+  const [mode, setMode] = useState<NoteMode>("edit");
+  const [focused, setFocused] = useState(false);
   const content = (
-    <textarea
-      className="nodrag nopan nowheel nokey"
-      aria-label={zh ? "笔记内容" : "Note content"}
-      readOnly={data.locked}
-      onFocus={data.exitResize}
-      value={data.text}
-      onChange={(event) => data.commit(event.target.value, false)}
-      onBlur={(event) => data.commit(event.target.value, true)}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          if (dialog.current?.open) dialog.current.close();
-          else event.currentTarget.blur();
-        }
-      }}
+    <MarkdownNote
+      mode={mode}
+      setMode={setMode}
+      text={data.text}
+      locked={data.locked}
+      commit={data.commit}
+      exitResize={data.exitResize}
     />
   );
   return (
@@ -407,13 +404,14 @@ function NoteWindow({
           ⛶
         </button>
       </header>
-      {!mini && content}
+      {!mini && !focused && content}
       {!mini && selected && data.resizing && !data.locked && (
         <SizeControls id={id} data={data} />
       )}
       <dialog
         className="app-focus nodrag nopan nokey"
         ref={dialog}
+        onClose={() => setFocused(false)}
         aria-label={focus}
         onMouseDown={(e) => e.stopPropagation()}
       >
@@ -421,7 +419,7 @@ function NoteWindow({
           <b>{title}</b>
           <button onClick={toggleFocus}>{restore}</button>
         </header>
-        {content}
+        {focused && content}
       </dialog>
     </div>
   );

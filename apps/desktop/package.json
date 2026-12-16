@@ -15,7 +15,9 @@
     "@xyflow/react": "^13.1.0",
     "electron-updater": "^6.8.11",
     "react": "^19.2.3",
-    "react-dom": "^19.2.3"
+    "react-dom": "^19.2.3",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1"
   },
   "devDependencies": {
     "@types/node": "^24",
@@ -35,7 +37,8 @@
       "output": ".local/release"
     },
     "files": [
-      "out/**/*"
+      "out/**/*",
+      "Cate-LICENSE.txt"
     ],
     "win": {
       "target": "nsis",
