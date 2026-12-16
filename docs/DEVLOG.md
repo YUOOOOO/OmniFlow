@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T26 P03 选区定位
+
+9d2f1c2 框选不同区域均固定 top 40。Canvas.tsx 使用选区边界与视口定位，留 12px 间隔，上方不足优先下移。canvas.css 按内容定宽，窄窗可横向滚动。同步 DESIGN、PROGRESS、CHANGELOG。类型、Canvas ESLint、构建通过。未做桌面自动框选，待人工确认缩放和边缘位置。回退可 revert 本提交。
+
 ## 2026-12-16 · Codex · T27 P03 小地图贴边
 
 基于 bec9033，Canvas.tsx 移除开关及状态，小地图固定在右侧缩放栏上方，canvas.css 清理按钮样式。同步 DESIGN、PROGRESS、CHANGELOG。类型和构建通过，已核对开关引用移除。未做桌面自动实拖，待人工确认间距；回退 revert 本提交。

@@ -146,12 +146,15 @@ h1::before {
   border-radius: 12px;
   background: var(--card);
   box-shadow: var(--floating-shadow);
-  top: 40px;
+  width: max-content;
+  box-sizing: border-box;
   max-width: calc(100% - 36px);
   overflow-x: auto;
   margin: 0;
 }
 .arrange-panel button {
+  width: max-content;
+  flex: none;
   background: transparent;
   color: var(--ink);
   font: 500 12px system-ui;

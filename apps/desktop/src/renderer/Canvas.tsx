@@ -305,6 +305,61 @@ function NoteView({ data, id, selected }: NodeProps<Note>) {
 }
 const nodeTypes = { note: NoteView };
 
+function SelectionToolbar({
+  nodes,
+  children,
+  label,
+}: {
+  nodes: Note[];
+  children: React.ReactNode;
+  label: string;
+}) {
+  const { x, y, zoom } = useViewport();
+  const flow = useReactFlow<Note>();
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const panel = ref.current;
+    const canvas = panel?.parentElement;
+    if (!panel || !canvas) return;
+    const place = () => {
+      const bounds = flow.getNodesBounds(nodes);
+      const left = x + bounds.x * zoom,
+        top = y + bounds.y * zoom;
+      const right = left + bounds.width * zoom,
+        bottom = top + bounds.height * zoom;
+      const width = canvas.clientWidth,
+        height = canvas.clientHeight;
+      panel.style.visibility =
+        right < 0 || bottom < 0 || left > width || top > height
+          ? "hidden"
+          : "visible";
+      const center = (left + right - panel.offsetWidth) / 2;
+      const above = top - panel.offsetHeight - 12;
+      const below = bottom + 12;
+      const limit = height - panel.offsetHeight - 8;
+      const preferred = above >= 40 || below > limit ? above : below;
+      panel.style.left =
+        Math.max(8, Math.min(center, width - panel.offsetWidth - 8)) + "px";
+      panel.style.top = Math.max(40, Math.min(preferred, limit)) + "px";
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(panel);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [flow, nodes, x, y, zoom]);
+  return (
+    <Panel
+      ref={ref}
+      position="top-left"
+      className="arrange-panel"
+      role="toolbar"
+      aria-label={label}
+    >
+      {children}
+    </Panel>
+  );
+}
 function ZoomPanel() {
   const labels = useLabels();
   const { zoom } = useViewport();
@@ -961,11 +1016,9 @@ function CanvasView({ editor, session }: Props) {
         )}
         {preview && <GuideOverlay guides={preview.guides} lines={lines} />}
         {canArrange && !dragging && !editing && (
-          <Panel
-            position="top-center"
-            className="arrange-panel"
-            role="toolbar"
-            aria-label={zh ? "对齐与分布" : "Align and distribute"}
+          <SelectionToolbar
+            nodes={picked}
+            label={zh ? "对齐与分布" : "Align and distribute"}
           >
             {(
               [
@@ -993,7 +1046,7 @@ function CanvasView({ editor, session }: Props) {
                 {zh ? cn : en}
               </button>
             ))}
-          </Panel>
+          </SelectionToolbar>
         )}
         <MiniMap<Note>
           pannable
