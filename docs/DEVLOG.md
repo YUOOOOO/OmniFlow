@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P16 T56/T57、P17 云端复测
+
+1c049e8 的运行 49732202035 第 17 步失败，公开页仅列退出码 1。现有旧版 EXE 的 ProductVersion 为 0.1.0.0，原断言会拒绝。windows.yml 拆开清单与安装检查，比较前三段并核对 EXE 与 app.asar 哈希。本地版本正反例、工作流格式及 compat 和 updates 三项通过。待云端覆盖安装复测，真实源差分仍待正式发布验证。回退可撤销本次工作流修改。
+
 ## 2026-12-16 · Codex · P16 T56/T57、P17 T35 升级路径
 
 基于 d620b28，在 workspace-store 首写事务内生成独立 v1 备份，校验失败阻止写入，部分副本隔离。core 与 Canvas 按 group 区分旧文本。compat、fixtures/v1 和 updates 覆盖 cac9f8c 同源脱敏样本、重开、历史、快照、跨画布、备份故障与保存失败。桌面版本设为 0.2.0 供候选验证，windows.yml 与 check-update.mjs 在云端构建并验证，标签只建草稿。README、TESTING、CHANGELOG 和 PROGRESS 同步。格式检查适配换行、排除本机缓存和原始元数据，navigation.css 和 resize.test.ts 仅格式化。

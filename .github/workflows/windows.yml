@@ -44,19 +44,29 @@ jobs:
         working-directory: ${{ runner.temp }}/old
       - run: pnpm exec electron-builder --win nsis --x64 --publish never
         working-directory: ${{ runner.temp }}/old/apps/desktop
-      - name: Verify feed with 0.1.0 and silently upgrade
+      - name: Verify feed with 0.1.0
         run: |
           $release = Resolve-Path apps/desktop/.local/release
           node apps/desktop/check-update.mjs "$env:RUNNER_TEMP/old" "$release"
           if ($LASTEXITCODE) { throw 'Update metadata rejected' }
+      - name: Install 0.1.0 and upgrade in place
+        run: |
+          $release = Resolve-Path apps/desktop/.local/release
           $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
           function Install-AndCheck($folder, $expected) {
             $setup = @(Get-ChildItem "$folder/*.exe" | Where-Object Name -NotMatch Portable)
             if ($setup.Count -ne 1) { throw 'Expected one installer' }
             $result = Start-Process $setup[0].FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
-            if ($result.ExitCode) { throw 'Installation failed' }
-            $exe = Get-Item "$env:LOCALAPPDATA/Programs/*/OmniFlow.exe" -ErrorAction Stop
-            if ($exe.VersionInfo.ProductVersion -ne $expected) { throw 'Installed version mismatch' }
+            if ($result.ExitCode) { throw "::error::Installation of $expected failed ($($result.ExitCode))" }
+            $exe = @(Get-Item "$env:LOCALAPPDATA/Programs/*/OmniFlow.exe" -ErrorAction Stop)
+            if ($exe.Count -ne 1) { throw 'Expected one installed client' }
+            $actual = [version]$exe[0].VersionInfo.ProductVersion
+            if ($actual.ToString(3) -ne $expected) { throw "Installed $actual, expected $expected" }
+            foreach ($file in 'OmniFlow.exe', 'resources/app.asar') {
+              $installed = Join-Path $exe[0].DirectoryName $file
+              $original = Join-Path $folder "win-unpacked/$file"
+              if ((Get-FileHash $installed).Hash -ne (Get-FileHash $original).Hash) { throw "Installed $file differs from $expected build" }
+            }
           }
           Install-AndCheck "$env:RUNNER_TEMP/old/apps/desktop/.local/release" '0.1.0'
           Install-AndCheck $release $version
