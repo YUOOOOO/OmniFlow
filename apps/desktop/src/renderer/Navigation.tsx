@@ -1,6 +1,6 @@
 import { useState, useRef, useLayoutEffect, useMemo } from "react";
 import { useReactFlow } from "@xyflow/react";
-import { commands, useCommands } from "./commands";
+import { commands } from "./commands";
 import { usePreferences } from "./preferences";
 import type { Editor } from "./Workspace";
 import type { SearchCanvas, DocumentState } from "../workspace";
@@ -73,7 +73,7 @@ export function WorkspaceSearch({
 }) {
   const { zh } = usePreferences();
   const flow = useReactFlow();
-  const { hints } = useCommands();
+
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -178,13 +178,6 @@ export function WorkspaceSearch({
   }
   return (
     <>
-      <button
-        className="search-launch"
-        {...hints("canvasFind", title)}
-        onClick={() => commands.execute("canvasFind")}
-      >
-        {title}
-      </button>
       <dialog
         className="search-dialog"
         ref={dialog}

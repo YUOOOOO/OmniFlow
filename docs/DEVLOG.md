@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T28 P03 验收
+
+按用户验收移除 Navigation.tsx 与 navigation.css 左上搜索入口，保留双 Shift 与 Ctrl+F。同步 PROGRESS 和 CHANGELOG。提交前检查入口引用和类型，未重跑窗口验证。回退 revert 按钮修改。
+
 ## 2026-12-16 · Codex · T28 P03 搜索框重叠
 
 7cb929e 打开搜索后输入框与标题栏重叠。window.css 从固定标题栏规则排除弹窗 header。同步 PROGRESS、CHANGELOG。构建通过，Chromium 无头加载构建 CSS 与简化弹窗结构，800×600、420×400 修复前均越界，修复后输入框与 Esc 位于弹窗和分类栏之间，可输入。未自动实测原生拖动，待桌面复验。回退 revert 本提交。
