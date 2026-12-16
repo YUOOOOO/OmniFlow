@@ -3,6 +3,67 @@
   --muted: #667389;
   --shadow: 0 4px 18px #2630440d, 0 1px 3px #26304408;
 }
+:root[data-accent="green"] {
+  --focus: #087b58;
+}
+:root[data-theme="dark"][data-accent="green"] {
+  --focus: #63d9ae;
+}
+:root[data-accent="purple"] {
+  --focus: #7643cd;
+}
+:root[data-theme="dark"][data-accent="purple"] {
+  --focus: #c8acff;
+}
+:root[data-paper="warm"] .react-flow {
+  background: color-mix(in srgb, var(--surface) 91%, #d79b42);
+}
+:root[data-paper="cool"] .react-flow {
+  background: color-mix(in srgb, var(--surface) 91%, #5189c5);
+}
+:root[data-card-style="flat"] .note {
+  border-radius: 4px;
+  box-shadow: none;
+}
+:root[data-card-style="tint"] .note {
+  background: color-mix(in srgb, var(--focus) 9%, var(--card));
+}
+:root[data-density="compact"] .canvas-toolbar {
+  --button-size: 29px;
+  padding: 3px;
+  gap: 0;
+}
+:root[data-density="compact"] .context-menu button {
+  height: 28px;
+  padding-block: 2px;
+}
+.snapshot-dialog {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--dot);
+  border-radius: 14px;
+  width: min(460px, 85vw);
+  max-height: 68vh;
+  font-size: 14px;
+}
+.snapshot-dialog form {
+  float: right;
+}
+.snapshot-dialog div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--dot);
+  padding: 6px 0;
+}
+.snapshot-dialog button {
+  width: auto;
+  padding: 0 10px;
+  color: var(--focus);
+  cursor: pointer;
+  border-radius: 8px;
+}
 h1::before {
   content: "";
   display: inline-block;

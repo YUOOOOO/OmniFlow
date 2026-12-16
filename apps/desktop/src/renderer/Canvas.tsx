@@ -677,6 +677,10 @@ function CanvasView({ editor, session }: Props) {
         },
       },
     }));
+  const snapshotDialog = useRef<HTMLDialogElement>(null);
+  const [snapshots, setSnapshots] = useState<
+    { id: string; time: number; count: number }[] | null
+  >([]);
   const target = notes.find((node) => node.id === menu?.nodeId);
   const group = target?.data.group;
   const canGroup =
@@ -704,8 +708,6 @@ function CanvasView({ editor, session }: Props) {
   const protectedNode = !!target && locked.has(target.id);
   if (canGroup && picked.every((n) => !locked.has(n.id))) {
     option("创建容器组", "Create container", () => createGroup("container"));
-    if (selected.size >= 2)
-      option("普通组", "Group", () => createGroup("ordinary"));
   }
   if (target && canArrange) {
     for (const [action, cn, en] of [
@@ -753,6 +755,13 @@ function CanvasView({ editor, session }: Props) {
           if (action === "hide" || action === "lock") setSelected(new Set());
         });
   } else if (menu) {
+    option("历史快照", "Version history", async () => {
+      const result = await window.workspace.snapshots(
+        session.document.canvasId,
+      );
+      setSnapshots(result.ok ? result.value : null);
+      snapshotDialog.current?.showModal();
+    });
     if (locked.size)
       option("全部解锁", "Unlock all", () =>
         dispatch({ type: "layer", action: "unlock", ids: locked }),
@@ -1038,6 +1047,43 @@ function CanvasView({ editor, session }: Props) {
           dragging={dragging}
         />
       </ReactFlow>
+      <dialog
+        ref={snapshotDialog}
+        className="snapshot-dialog"
+        aria-label={zh ? "历史快照" : "Version history"}
+      >
+        <form method="dialog">
+          <button aria-label={zh ? "关闭" : "Close"}>×</button>
+        </form>
+        <strong>{zh ? "历史快照" : "Version history"}</strong>
+        <p>
+          {zh
+            ? "保留最近 30 次保存前的版本。恢复将创建新画布。"
+            : "Last 30 versions before saving. Restore creates a new canvas."}
+        </p>
+        {!snapshots ? (
+          <p role="alert">{zh ? "读取失败" : "Could not load snapshots"}</p>
+        ) : snapshots.length === 0 ? (
+          <p>{zh ? "暂无快照" : "No snapshots yet"}</p>
+        ) : (
+          snapshots.map((s) => (
+            <div key={s.id}>
+              <span>
+                {new Date(s.time).toLocaleString(zh ? "zh-CN" : "en-US")} ·{" "}
+                {s.count} {zh ? "项" : "items"}
+              </span>
+              <button
+                onClick={() => {
+                  snapshotDialog.current?.close();
+                  editor.navigate({ type: "recover", id: s.id, zh });
+                }}
+              >
+                {zh ? "恢复为副本" : "Restore copy"}
+              </button>
+            </div>
+          ))
+        )}
+      </dialog>
       <WorkspaceSearch
         editor={editor}
         documentState={session.document}

@@ -30,6 +30,7 @@ export function registerWorkspace(window: BrowserWindow, userData: string) {
       },
     );
   }
+  handle("snapshots", (id) => store.snapshots(id));
   handle("search", (value) => store.search(value));
   handle("save", (value) => store.save(value));
   handle("navigate", async (value) => {

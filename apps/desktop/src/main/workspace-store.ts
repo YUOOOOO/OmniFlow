@@ -239,10 +239,84 @@ export class WorkspaceStore {
         ? this.entries.find((item) => item.id === request.id)
         : this.entries[0];
     check(entry && this.revision !== undefined);
+    if (request.type === "recover") {
+      const { file, id } = metadata(entry.path);
+      check(id === entry.id, "conflict");
+      const copy = database(file, (db) =>
+        transaction(db, () => {
+          verify(db, id);
+          const row = db
+            .prepare(
+              "SELECT content,background FROM snapshots WHERE canvas=? AND id=?",
+            )
+            .get(entry.canvasId, request.id);
+          check(row && typeof row.content === "string");
+          const current = JSON.parse(row.content);
+          const doc: unknown = {
+            workspaceId: id,
+            canvasId: entry.canvasId,
+            revision: 0,
+            background: row.background,
+            history: { current, past: [], future: [] },
+          };
+          validateDocument(doc);
+          const canvasId = randomUUID();
+          const title =
+            doc.history.current.name.slice(0, 216) +
+            (request.zh ? " · 恢复副本 " : " · Recovered ") +
+            canvasId.slice(0, 8);
+          const history = {
+            ...doc.history,
+            current: { ...doc.history.current, id: canvasId, name: title },
+          };
+          db.prepare("INSERT INTO canvases VALUES (?, ?, 0, ?, ?)").run(
+            canvasId,
+            title,
+            JSON.stringify(history),
+            doc.background,
+          );
+          load(db, id, canvasId);
+          return canvasId;
+        }),
+      );
+      return this.select(entry.path, copy);
+    }
     return this.select(
       entry.path,
       request.type === "canvas" ? request.id : undefined,
       request.type === "newCanvas" ? request : undefined,
+    );
+  }
+  snapshots(canvas: unknown) {
+    const entry = this.entries[0];
+    check(entry && entry.canvasId === canvas && this.revision !== undefined);
+    const { file, id } = metadata(entry.path);
+    check(id === entry.id, "conflict");
+    return database(
+      file,
+      (db) => {
+        verify(db, id);
+        if (
+          !db
+            .prepare("SELECT 1 FROM sqlite_schema WHERE name='snapshots'")
+            .get()
+        )
+          return [];
+        return db
+          .prepare(
+            "SELECT id,created,json_array_length(content,'$.nodes') AS count FROM snapshots WHERE canvas=? ORDER BY rowid DESC LIMIT 30",
+          )
+          .all(entry.canvasId)
+          .map((row) => {
+            check(
+              identifier(row.id) &&
+                typeof row.created === "number" &&
+                typeof row.count === "number",
+            );
+            return { id: row.id, time: row.created, count: row.count };
+          });
+      },
+      true,
     );
   }
   search(workspaceId: unknown) {
@@ -297,6 +371,15 @@ export class WorkspaceStore {
     database(file, (db) =>
       transaction(db, () => {
         verify(db, id);
+        db.exec(
+          "CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY,canvas TEXT NOT NULL,created INTEGER NOT NULL,content TEXT NOT NULL,background TEXT NOT NULL) STRICT; CREATE INDEX IF NOT EXISTS snapshot_canvas ON snapshots(canvas)",
+        );
+        db.prepare(
+          "INSERT INTO snapshots SELECT ?,id,?,json_extract(history,'$.current'),background FROM canvases WHERE id=? AND revision=?",
+        ).run(randomUUID(), Date.now(), entry.canvasId, value.revision);
+        db.prepare(
+          "DELETE FROM snapshots WHERE canvas=? AND rowid NOT IN (SELECT rowid FROM snapshots WHERE canvas=? ORDER BY rowid DESC LIMIT 30)",
+        ).run(entry.canvasId, entry.canvasId);
         const result = db
           .prepare(
             `UPDATE canvases SET name=?,history=?,background=?,revision=revision+1

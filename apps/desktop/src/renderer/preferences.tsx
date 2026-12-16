@@ -9,6 +9,10 @@ import {
 import type { Pattern } from "../workspace";
 export { patterns, type Pattern } from "../workspace";
 export type Preferences = {
+  accent: "blue" | "green" | "purple";
+  paper: "default" | "warm" | "cool";
+  cardStyle: "round" | "flat" | "tint";
+  density: "normal" | "compact";
   language: "zh-CN" | "en";
   theme: "system" | "light" | "dark";
   background: Pattern;
@@ -17,6 +21,10 @@ export type Preferences = {
   selection: "partial" | "full";
 };
 export const defaults: Preferences = {
+  accent: "blue",
+  paper: "default",
+  cardStyle: "round",
+  density: "normal",
   language: "zh-CN",
   theme: "system",
   background: "dots",
@@ -31,6 +39,22 @@ function load(): Preferences {
     if (!data || typeof data !== "object" || Array.isArray(data))
       return defaults;
     return {
+      accent:
+        "accent" in data &&
+        (data.accent === "green" || data.accent === "purple")
+          ? data.accent
+          : defaults.accent,
+      paper:
+        "paper" in data && (data.paper === "warm" || data.paper === "cool")
+          ? data.paper
+          : defaults.paper,
+      cardStyle:
+        "cardStyle" in data &&
+        (data.cardStyle === "flat" || data.cardStyle === "tint")
+          ? data.cardStyle
+          : defaults.cardStyle,
+      density:
+        "density" in data && data.density === "compact" ? "compact" : "normal",
       language:
         "language" in data && data.language === "en" ? "en" : defaults.language,
       theme:
@@ -69,6 +93,15 @@ export function usePreferences() {
 export function PreferenceProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState(load);
   const [saveFailed, setSaveFailed] = useState(false);
+  useLayoutEffect(() => {
+    const { accent, paper, cardStyle, density } = preferences;
+    Object.assign(document.documentElement.dataset, {
+      accent,
+      paper,
+      cardStyle,
+      density,
+    });
+  }, [preferences]);
   const { language, theme } = preferences;
   useLayoutEffect(() => {
     const root = document.documentElement;
