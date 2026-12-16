@@ -5,6 +5,7 @@ export type Pattern = (typeof patterns)[number];
 export type Defaults = { zh: boolean; background: Pattern };
 export type Navigation =
   | ({ type: "start" | "create" | "newCanvas" } & Defaults)
+  | { type: "recover"; id: string; zh: boolean }
   | { type: "open" }
   | { type: "workspace"; id: string }
   | { type: "canvas"; id: string };
@@ -32,6 +33,9 @@ export type SearchCanvas = {
   >[];
 };
 export interface WorkspaceBridge {
+  snapshots(
+    id: string,
+  ): Promise<Result<{ id: string; time: number; count: number }[]>>;
   search(workspaceId: string): Promise<Result<SearchCanvas[]>>;
   navigate(request: Navigation): Promise<Result<Session | null>>;
   save(document: DocumentState): Promise<Result<number>>;

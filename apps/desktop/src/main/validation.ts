@@ -50,6 +50,12 @@ export function navigation(value: unknown): asserts value is Navigation {
           typeof value.zh === "boolean" &&
           pattern(value.background),
       );
+    case "recover":
+      return check(
+        Object.keys(value).length === 3 &&
+          identifier(value.id) &&
+          typeof value.zh === "boolean",
+      );
     case "open":
       return check(Object.keys(value).length === 1);
     case "workspace":

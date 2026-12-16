@@ -103,25 +103,75 @@ function CategoryContent({ category }: { category: Category }) {
       );
     case "appearance":
       return (
-        <SettingRow
-          label={zh ? "主题" : "Theme"}
-          hint={
-            zh
-              ? "跟随系统时，外观会随设备切换。"
-              : "System follows your device’s color scheme."
-          }
-        >
-          <Choices
-            values={["light", "dark", "system"] as const}
-            labels={
+        <>
+          <SettingRow
+            label={zh ? "主题" : "Theme"}
+            hint={
               zh
-                ? { light: "浅色", dark: "深色", system: "跟随系统" }
-                : { light: "Light", dark: "Dark", system: "System" }
+                ? "跟随系统时，外观会随设备切换。"
+                : "System follows your device’s color scheme."
             }
-            selected={preferences.theme}
-            change={(theme) => update({ theme })}
-          />
-        </SettingRow>
+          >
+            <Choices
+              values={["light", "dark", "system"] as const}
+              labels={
+                zh
+                  ? { light: "浅色", dark: "深色", system: "跟随系统" }
+                  : { light: "Light", dark: "Dark", system: "System" }
+              }
+              selected={preferences.theme}
+              change={(theme) => update({ theme })}
+            />
+          </SettingRow>
+          <SettingRow label={zh ? "主题色" : "Accent"}>
+            <Choices
+              values={["blue", "green", "purple"] as const}
+              labels={
+                zh
+                  ? { blue: "蓝", green: "绿", purple: "紫" }
+                  : { blue: "Blue", green: "Green", purple: "Purple" }
+              }
+              selected={preferences.accent}
+              change={(accent) => update({ accent })}
+            />
+          </SettingRow>
+          <SettingRow label={zh ? "画布底色" : "Canvas color"}>
+            <Choices
+              values={["default", "warm", "cool"] as const}
+              labels={
+                zh
+                  ? { default: "默认", warm: "暖色", cool: "冷色" }
+                  : { default: "Default", warm: "Warm", cool: "Cool" }
+              }
+              selected={preferences.paper}
+              change={(paper) => update({ paper })}
+            />
+          </SettingRow>
+          <SettingRow label={zh ? "卡片样式" : "Card style"}>
+            <Choices
+              values={["round", "flat", "tint"] as const}
+              labels={
+                zh
+                  ? { round: "圆角", flat: "扁平", tint: "淡彩" }
+                  : { round: "Round", flat: "Flat", tint: "Tint" }
+              }
+              selected={preferences.cardStyle}
+              change={(cardStyle) => update({ cardStyle })}
+            />
+          </SettingRow>
+          <SettingRow label={zh ? "界面密度" : "Density"}>
+            <Choices
+              values={["normal", "compact"] as const}
+              labels={
+                zh
+                  ? { normal: "标准", compact: "紧凑" }
+                  : { normal: "Normal", compact: "Compact" }
+              }
+              selected={preferences.density}
+              change={(density) => update({ density })}
+            />
+          </SettingRow>
+        </>
       );
     case "canvas":
       return (

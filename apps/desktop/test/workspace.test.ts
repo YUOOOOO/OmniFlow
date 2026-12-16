@@ -177,3 +177,27 @@ test("search snapshots exclude undo history, active canvas and foreign workspace
   expect(JSON.stringify(result)).not.toContain("old phrase");
   expect(() => store.search("wrong")).toThrow();
 });
+
+test("recover a deleted card in a separate canvas after restart", () => {
+  const doc = store.navigate(start)!.document;
+  expect(store.snapshots(doc.canvasId)).toEqual([]);
+  const history = applyTextCommand(doc.history, {
+    type: "remove",
+    ids: new Set(["sample"]),
+  });
+  store.save({ ...doc, history });
+  const reopened = new WorkspaceStore(root);
+  reopened.navigate(start);
+  const [snapshot] = reopened.snapshots(doc.canvasId);
+  const copy = reopened.navigate({
+    type: "recover",
+    id: snapshot.id,
+    zh: true,
+  })!.document;
+  expect(copy.canvasId).not.toBe(doc.canvasId);
+  expect(copy.history.current.nodes).toEqual(doc.history.current.nodes);
+  expect(
+    reopened.navigate({ type: "canvas", id: doc.canvasId })!.document.history
+      .current,
+  ).toEqual(history.current);
+});

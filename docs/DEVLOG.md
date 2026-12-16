@@ -1,5 +1,13 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T32/T34 P06/P09 第一版框架验收完成
+
+用户确认 b4d06f3 的画布快照恢复、外观预设和分组菜单调整通过。合入 develop（e032f2d），补记 PROGRESS、DEVLOG，核对应用代码与验收版本一致。验收阶段已通过类型、Vitest、ESLint 和构建，含误删重启后恢复副本。未测安装包。快照与原画布共用数据库。回退按第一父提交撤销合并并保留快照表。后续优化另排。
+
+## 2026-12-16 · Codex · T32/T34 P06/P09
+
+T28 已合入 e032f2d。workspace、validation、IPC、preload 与 store 添加 snapshots、recover，Canvas 空白菜单打开历史，移除普通组菜单。旧库首次保存同事务建表，保留每张画布 30 份内容和背景，恢复为新画布。preferences、Settings、canvas.css 增加本机外观预设。同步 PROGRESS、DESIGN、CHANGELOG。workspace.test.ts 临时库误删重启恢复、全量 Vitest、类型、ESLint、构建通过。快照同库，数据库损坏时可能一并丢失。待桌面验收外观和菜单；回退 revert 此提交，保留快照表。
+
 ## 2026-12-16 · Codex · T28 P03 验收
 
 按用户验收移除 Navigation.tsx 与 navigation.css 左上搜索入口，保留双 Shift 与 Ctrl+F。同步 PROGRESS 和 CHANGELOG。提交前检查入口引用和类型，未重跑窗口验证。回退 revert 按钮修改。
