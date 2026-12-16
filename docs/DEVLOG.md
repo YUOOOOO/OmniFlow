@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P02/P03 图标焦点
+
+window.css 去除图标按钮浏览器轮廓，键盘焦点用主题底色。同步 PROGRESS、CHANGELOG。构建及无头模拟桥验证 Canvas 标识消失、入口聚焦无轮廓及悬停展开。待桌面复验，回退 revert 本提交。
+
 ## 2026-12-16 · Codex · P03 画布标识
 
 c52eee5 左下角显示 React Flow 链接。Canvas.tsx 启用 hideAttribution。同步 PROGRESS、CHANGELOG。类型和构建通过，无头模拟工作区验证标识消失且悬停可打开列表。待桌面验收，回退 revert 本提交。
