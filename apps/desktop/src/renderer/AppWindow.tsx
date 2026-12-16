@@ -1,4 +1,11 @@
-import { Component, Suspense, useRef, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  Component,
+  Suspense,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { appView, type WindowApp, type AppViewProps } from "./appViews";
 import { usePreferences } from "./preferences";
 
@@ -56,6 +63,18 @@ export function AppWindow({
   const [mini, setMini] = useState(false);
   const [focused, setFocused] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
+  // React Flow listens on native ancestors before React's delegated handlers.
+  useLayoutEffect(() => {
+    if (!focused) return;
+    const frame = dialog.current!;
+    const stop = (event: Event) => event.stopPropagation();
+    const events = ["mousedown", "touchstart", "wheel"];
+    for (const type of events) frame.addEventListener(type, stop);
+    return () => {
+      for (const type of events) frame.removeEventListener(type, stop);
+    };
+  }, [focused]);
   const restore = zh ? "还原" : "Restore";
   const focus = zh ? "专注" : "Focus";
   const minimize = zh ? "最小化" : "Minimize";
@@ -64,6 +83,18 @@ export function AppWindow({
     const el = dialog.current!;
     if (el.matches(":modal")) el.close();
     else {
+      // Preserve the canvas appearance without mounting a second app session.
+      const snapshot = el.cloneNode(true) as HTMLDialogElement;
+      snapshot.inert = true;
+      snapshot
+        .querySelectorAll("[id]")
+        .forEach((element) => element.removeAttribute("id"));
+      backdrop.current!.replaceChildren(snapshot);
+      const copies = snapshot.querySelectorAll("*");
+      el.querySelectorAll("*").forEach((element, index) => {
+        if (element.scrollTop) copies[index].scrollTop = element.scrollTop;
+        if (element.scrollLeft) copies[index].scrollLeft = element.scrollLeft;
+      });
       el.open = false;
       el.showModal();
       setFocused(true);
@@ -78,21 +109,27 @@ export function AppWindow({
         height: mini ? 44 : (height ?? app.defaultSize.height),
       }}
     >
+      <div
+        ref={backdrop}
+        className="app-backdrop-copy"
+        aria-hidden="true"
+        inert
+      />
       {/* Keep one mounted view while promoting the frame to the modal top layer. */}
       <dialog
         open
         ref={dialog}
-        className="app-frame"
+        className={
+          focused ? "app-frame nodrag nopan nowheel nokey" : "app-frame"
+        }
         aria-label={name}
         onCancel={(event) => {
           if (!focused) event.preventDefault();
         }}
         onClose={(event) => {
+          backdrop.current?.replaceChildren();
           event.currentTarget.open = true;
           setFocused(false);
-        }}
-        onMouseDown={(e) => {
-          if (focused) e.stopPropagation();
         }}
         onContextMenu={(e) => {
           if (focused) e.stopPropagation();

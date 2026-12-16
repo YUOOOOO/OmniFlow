@@ -233,6 +233,16 @@
   padding: 0;
   color: var(--ink);
 }
+.app-backdrop-copy {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.app-frame:modal {
+  overscroll-behavior: contain;
+}
 .app-frame {
   container-type: inline-size;
 }
