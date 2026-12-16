@@ -148,6 +148,26 @@
   border-radius: 8px;
   margin-bottom: 4px;
 }
+.canvas-entry {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.workspace-popup .canvas-entry > button:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.workspace-popup .rename-action {
+  width: 32px;
+  justify-content: center;
+  padding: 0;
+}
+.workspace-popup .rename-action svg:last-child {
+  margin: 0;
+}
+.workspace-popup .canvas-rename {
+  margin: 0;
+}
 .workspace-popup .workspace-actions {
   display: flex;
   border-top: 1px solid var(--dot);

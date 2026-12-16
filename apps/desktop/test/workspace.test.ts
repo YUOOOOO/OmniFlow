@@ -201,3 +201,27 @@ test("recover a deleted card in a separate canvas after restart", () => {
       .current,
   ).toEqual(history.current);
 });
+
+test("rename another canvas without switching, reopen and undo", () => {
+  const original = store.navigate(start)!.document;
+  const active = store.navigate({ type: "newCanvas", ...defaults })!.document;
+  const request = {
+    type: "renameCanvas",
+    workspaceId: active.workspaceId,
+    id: original.canvasId,
+    previous: original.history.current.name,
+    name: "新名称",
+  } as const;
+  expect(store.navigate(request)!.document.canvasId).toBe(active.canvasId);
+  expect(() => store.navigate({ ...request, name: "stale" })).toThrow();
+  const fresh = new WorkspaceStore(root);
+  fresh.navigate(start);
+  const changed = fresh.navigate({
+    type: "canvas",
+    id: original.canvasId,
+  })!.document;
+  expect(changed.history.current.name).toBe("新名称");
+  expect(applyTextCommand(changed.history, { type: "undo" }).current).toEqual(
+    original.history.current,
+  );
+});

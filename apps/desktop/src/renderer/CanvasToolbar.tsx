@@ -92,9 +92,16 @@ function WorkspaceMenu({
   navigate,
   close,
   currentName,
-}: NavigationProps & { close: () => void; currentName: string }) {
+  rename,
+}: NavigationProps & {
+  rename: (name: string) => void;
+  close: () => void;
+  currentName: string;
+}) {
   const { zh, preferences } = usePreferences();
   const flow = useReactFlow();
+  const [editing, setEditing] = useState<string>();
+  const renameLabel = zh ? "重命名画布" : "Rename canvas";
   const [query, setQuery] = useState("");
   const { workspaceId, canvasId } = session.document;
   const defaults = { zh, background: preferences.background };
@@ -135,21 +142,81 @@ function WorkspaceMenu({
         onChange={(event) => setQuery(event.target.value)}
       />
       {list.map(({ id, name }) => (
-        <button
-          key={id}
-          aria-current={id === canvasId ? "page" : undefined}
-          title={name}
-          onClick={() => {
-            if (id === canvasId) {
-              close();
-              void flow.fitView({ minZoom: 1, maxZoom: 1 });
-            } else go({ type: "canvas", id });
-          }}
-        >
-          <Icon name="workspace" />
-          <span>{name}</span>
-          {id === canvasId && <Icon name="check" />}
-        </button>
+        <div className="canvas-entry" key={id}>
+          {editing === id ? (
+            <input
+              autoFocus
+              className="canvas-rename"
+              aria-label={renameLabel}
+              defaultValue={name}
+              maxLength={256}
+              onFocus={(e) => e.currentTarget.select()}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.currentTarget.value = name;
+                  setEditing(undefined);
+                }
+              }}
+              onBlur={(e) => {
+                const next = e.currentTarget.value.trim();
+                setEditing(undefined);
+                if (!next || next === name) return;
+                if (id === canvasId) rename(next);
+                else
+                  navigate({
+                    type: "renameCanvas",
+                    id,
+                    workspaceId,
+                    previous: name,
+                    name: next,
+                  });
+              }}
+            />
+          ) : (
+            <>
+              <button
+                aria-current={id === canvasId ? "page" : undefined}
+                title={name}
+                onClick={() => {
+                  if (id === canvasId) {
+                    close();
+                    void flow.fitView({ minZoom: 1, maxZoom: 1 });
+                  } else go({ type: "canvas", id });
+                }}
+              >
+                <Icon name="workspace" />
+                <span>{name}</span>
+                {id === canvasId && <Icon name="check" />}
+              </button>
+              <button
+                className="rename-action"
+                title={renameLabel}
+                aria-label={renameLabel + " · " + name}
+                onClick={() => setEditing(id)}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4" />
+                </svg>
+              </button>
+            </>
+          )}
+        </div>
       ))}
       {!list.length && (
         <strong>{zh ? "没有匹配的画布" : "No matching canvases"}</strong>
@@ -210,6 +277,11 @@ export function CanvasToolbar({
       trigger?.focus({ preventScroll: true });
     }
     function escape(event: KeyboardEvent) {
+      if (
+        event.target instanceof Element &&
+        event.target.matches(".canvas-rename")
+      )
+        return;
       if (event.key !== "Escape" || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
@@ -290,6 +362,7 @@ export function CanvasToolbar({
                 session={session}
                 navigate={navigate}
                 currentName={current.name}
+                rename={(name) => dispatch({ type: "rename", name })}
                 close={() => {
                   setPopup(null);
                   workspace.current?.focus();

@@ -50,6 +50,14 @@ export function navigation(value: unknown): asserts value is Navigation {
           typeof value.zh === "boolean" &&
           pattern(value.background),
       );
+    case "renameCanvas":
+      return check(
+        Object.keys(value).length === 5 &&
+          identifier(value.workspaceId) &&
+          identifier(value.id) &&
+          name(value.previous) &&
+          name(value.name),
+      );
     case "recover":
       return check(
         Object.keys(value).length === 3 &&

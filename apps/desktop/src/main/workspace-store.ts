@@ -1,3 +1,4 @@
+import { applyTextCommand } from "@omniflow/core";
 import { randomUUID } from "node:crypto";
 import {
   lstatSync,
@@ -239,6 +240,30 @@ export class WorkspaceStore {
         ? this.entries.find((item) => item.id === request.id)
         : this.entries[0];
     check(entry && this.revision !== undefined);
+    if (request.type === "renameCanvas") {
+      check(
+        entry.id === request.workspaceId &&
+          request.id !== entry.canvasId &&
+          identifier(request.id) &&
+          name(request.name),
+      );
+      const { file, id } = metadata(entry.path);
+      check(id === entry.id, "conflict");
+      database(file, (db) =>
+        transaction(db, () => {
+          verify(db, id);
+          const { document } = load(db, id, request.id);
+          check(document.history.current.name === request.previous, "conflict");
+          const history = applyTextCommand(document.history, {
+            type: "rename",
+            name: request.name,
+          });
+          if (history !== document.history)
+            this.persist(db, { ...document, history });
+        }),
+      );
+      return this.select(entry.path, entry.canvasId);
+    }
     if (request.type === "recover") {
       const { file, id } = metadata(entry.path);
       check(id === entry.id, "conflict");
@@ -357,6 +382,33 @@ export class WorkspaceStore {
       true,
     );
   }
+  private persist(
+    db: DatabaseSync,
+    value: import("../workspace").DocumentState,
+  ) {
+    db.exec(
+      "CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY,canvas TEXT NOT NULL,created INTEGER NOT NULL,content TEXT NOT NULL,background TEXT NOT NULL) STRICT; CREATE INDEX IF NOT EXISTS snapshot_canvas ON snapshots(canvas)",
+    );
+    db.prepare(
+      "INSERT INTO snapshots SELECT ?,id,?,json_extract(history,'$.current'),background FROM canvases WHERE id=? AND revision=?",
+    ).run(randomUUID(), Date.now(), value.canvasId, value.revision);
+    db.prepare(
+      "DELETE FROM snapshots WHERE canvas=? AND rowid NOT IN (SELECT rowid FROM snapshots WHERE canvas=? ORDER BY rowid DESC LIMIT 30)",
+    ).run(value.canvasId, value.canvasId);
+    const result = db
+      .prepare(
+        `UPDATE canvases SET name=?,history=?,background=?,revision=revision+1
+        WHERE id=? AND revision=?`,
+      )
+      .run(
+        value.history.current.name,
+        JSON.stringify(value.history),
+        value.background,
+        value.canvasId,
+        value.revision,
+      );
+    if (result.changes !== 1) throw new WorkspaceError("conflict");
+  }
   save(value: unknown) {
     validateDocument(value);
     const entry = this.entries[0];
@@ -371,28 +423,7 @@ export class WorkspaceStore {
     database(file, (db) =>
       transaction(db, () => {
         verify(db, id);
-        db.exec(
-          "CREATE TABLE IF NOT EXISTS snapshots(id TEXT PRIMARY KEY,canvas TEXT NOT NULL,created INTEGER NOT NULL,content TEXT NOT NULL,background TEXT NOT NULL) STRICT; CREATE INDEX IF NOT EXISTS snapshot_canvas ON snapshots(canvas)",
-        );
-        db.prepare(
-          "INSERT INTO snapshots SELECT ?,id,?,json_extract(history,'$.current'),background FROM canvases WHERE id=? AND revision=?",
-        ).run(randomUUID(), Date.now(), entry.canvasId, value.revision);
-        db.prepare(
-          "DELETE FROM snapshots WHERE canvas=? AND rowid NOT IN (SELECT rowid FROM snapshots WHERE canvas=? ORDER BY rowid DESC LIMIT 30)",
-        ).run(entry.canvasId, entry.canvasId);
-        const result = db
-          .prepare(
-            `UPDATE canvases SET name=?,history=?,background=?,revision=revision+1
-        WHERE id=? AND revision=?`,
-          )
-          .run(
-            value.history.current.name,
-            JSON.stringify(value.history),
-            value.background,
-            entry.canvasId,
-            value.revision,
-          );
-        if (result.changes !== 1) throw new WorkspaceError("conflict");
+        this.persist(db, value);
       }),
     );
     return (this.revision = value.revision + 1);
