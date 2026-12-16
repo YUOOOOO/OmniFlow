@@ -144,6 +144,7 @@ type Note = Node<
     preview: (value?: SizePreview) => void;
     resize: (value?: SizePreview) => void;
     resizing: boolean;
+    exitResize: () => void;
     editing: boolean;
     edit: () => void;
     commit: (text: string, finished: boolean) => void;
@@ -350,6 +351,7 @@ function NoteWindow({
   const focus = zh ? "专注" : "Focus";
   const restore = zh ? "还原" : "Restore";
   function toggleFocus() {
+    data.exitResize();
     const el = dialog.current!;
     if (el.open) el.close();
     else el.showModal();
@@ -359,6 +361,7 @@ function NoteWindow({
       className="nodrag nopan nowheel nokey"
       aria-label={zh ? "笔记内容" : "Note content"}
       readOnly={data.locked}
+      onFocus={data.exitResize}
       value={data.text}
       onChange={(event) => data.commit(event.target.value, false)}
       onBlur={(event) => data.commit(event.target.value, true)}
@@ -388,7 +391,10 @@ function NoteWindow({
           className="nodrag"
           aria-label={mini ? restore : zh ? "最小化" : "Minimize"}
           onDoubleClick={(e) => e.stopPropagation()}
-          onClick={() => setMini(!mini)}
+          onClick={() => {
+            data.exitResize();
+            setMini(!mini);
+          }}
         >
           {mini ? "＋" : "−"}
         </button>
@@ -402,7 +408,7 @@ function NoteWindow({
         </button>
       </header>
       {!mini && content}
-      {!mini && selected && !data.locked && (
+      {!mini && selected && data.resizing && !data.locked && (
         <SizeControls id={id} data={data} />
       )}
       <dialog
@@ -810,6 +816,7 @@ function CanvasView({ editor, session }: Props) {
               ...value,
             }),
           resizing: resizing === id,
+          exitResize,
           editing: !locked.has(id) && editing === id && measured.has(id),
           edit: () => {
             if (!locked.has(id)) setEditing(id);
