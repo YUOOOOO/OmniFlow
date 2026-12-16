@@ -97,9 +97,9 @@ export function BackgroundMenu({
         if (event.newState === "closed") close();
       }}
     >
-      {options.map((o) => (
+      {options.map((o, index) => (
         <button
-          key={o.label}
+          key={index + o.label}
           onClick={() => {
             close();
             o.run();

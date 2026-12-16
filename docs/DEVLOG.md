@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T25–T27 P03/P05
+
+基于 a851567。core layers、index、groups 与主进程 validation 支持同级顺序、锁定隐藏、批量排列；Canvas、BackgroundMenu、canvas.css 接入双语菜单、工具栏和 React Flow MiniMap。新增 layer/arrange 命令由 Canvas 调用，旧数据缺省可见可编辑，历史复用节点数组顺序。同步 PRD、DESIGN、PROGRESS、CHANGELOG。layers.test.ts 与全套 Vitest 68 项、递归类型、改动 TS ESLint、构建通过。未自动实拖、数据库重开和安装包测试，待验收窄窗、地图跳转与主题。独立验收目录，回退按提交 revert 并用原工作区，旧客户端拒绝新增布尔字段。
+
 ## 2026-12-16 · Codex · T23/T24 P03/P05 验收合并
 
 用户确认验收通过。将日期分支 fb5cb2b 合入 develop（9e893d2），包含 core、桌面画布、校验、测试及文档。合并仅补 PROGRESS 和 DEVLOG，用户变化已记入 CHANGELOG。验收版本已通过 66 项 Vitest、类型、改动文件 ESLint 及构建，合并核对代码树一致，未重复开窗或测试安装包。旧客户端无法读取新增布局字段，回退需按第一父提交撤销合并并恢复兼容备份。下一步按计划继续后续任务。

@@ -10,6 +10,13 @@ import {
   type GroupCommand,
   type Measurements,
 } from "./groups";
+import {
+  arrangeSelection,
+  changeLayer,
+  layerState,
+  type SelectionCommand,
+} from "./layers";
+export * from "./layers";
 export * from "./groups";
 export * from "./commands";
 
@@ -18,6 +25,8 @@ export type TextNode = Readonly<{
   id: string;
   position: Point;
   text: string;
+  locked?: boolean;
+  hidden?: boolean;
   group?: Group;
   groupId?: string;
   width?: number;
@@ -34,6 +43,7 @@ export type TextHistory = Readonly<{
   future: readonly TextCanvas[];
 }>;
 export type TextCommand =
+  | SelectionCommand
   | GroupCommand
   | { type: "paste"; nodes: readonly TextNode[] }
   | { type: "remove"; ids: ReadonlySet<string> }
@@ -99,6 +109,30 @@ export function applyTextCommand(
             future: future.slice(0, -1),
           }
         : history;
+    }
+    case "layer":
+    case "arrange": {
+      const updated =
+        command.type === "layer"
+          ? changeLayer(current.nodes, command.ids, command.action)
+          : arrangeSelection(current.nodes, command);
+      if (updated.every((n, i) => n === current.nodes[i])) return history;
+      const nodes =
+        command.type === "arrange"
+          ? paddedContainers(
+              updated,
+              command.measured,
+              new Set(
+                updated.flatMap((n) =>
+                  command.ids.has(n.id) && n.groupId ? [n.groupId] : [],
+                ),
+              ),
+            )
+          : updated;
+      if (nodes.some((n) => n.group && (n.width! > 16384 || n.height! > 16384)))
+        return history;
+      next = { ...current, nodes };
+      break;
     }
     case "rename": {
       const name = command.name.trim();
@@ -226,6 +260,14 @@ export function applyTextCommand(
     next.nodes.some((n) => n.group && (n.width! > 16384 || n.height! > 16384))
   )
     return history;
+  if (command.type !== "layer") {
+    const { locked } = layerState(current.nodes);
+    if (locked.size) {
+      const after = new Map(next.nodes.map((n) => [n.id, n]));
+      if (current.nodes.some((n) => locked.has(n.id) && after.get(n.id) !== n))
+        return history;
+    }
+  }
   if (!validGroups(next.nodes)) throw new RangeError("Invalid group");
   for (const n of next.nodes) {
     validateSize(n);
