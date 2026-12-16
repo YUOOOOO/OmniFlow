@@ -6,6 +6,10 @@ OmniFlow 的设计从一个本地文件夹开始。一个项目可以有多张�
 
 > **项目进度** · 桌面版支持无边框窗口、画布缩放和平移、多文本节点与本地自动保存。从底栏工作区图标打开已有项目，或选择文件夹新建工作区。新建会独占创建 `.omniflow/`，请保留整个目录。重启恢复上次的工作区、画布、文本、节点位置、历史和背景。每张画布的中心和缩放比例保存在本机，切换工作区或正常重启后自动恢复。点击工作区菜单中的当前画布可居中全部内容，Ctrl+0 优先居中选中项。下文还包含未实现的产品计划。
 
+## 0.2 开发规划
+
+画布承载应用实例，系统设置弹窗内的应用中心管理应用。参阅[需求 P10–P16](docs/PRD.md)、[开发批次](docs/ROADMAP.md)、[应用插件约定](docs/PLUGIN-SDK.md)和[验收计划](docs/TESTING.md)。
+
 ## 本地启动
 
 Windows 上已验证 Node.js 24 和 pnpm 10.28.2。在仓库根目录运行以下命令。
@@ -55,4 +59,4 @@ OmniFlow 的开源许可证尚未确定。第三方代码的许可条款仅适�
 
 ## Windows 安装版更新
 
-正式版本将 apps/desktop/package.json 版本号递增为稳定版，运行 pnpm --filter @omniflow/desktop dist:win。在 YUOOOOO/OmniFlow 的 GitHub Releases 创建相应 v版本号 的正式发布，上传 apps/desktop/.local/release 下的安装程序、同名 .blockmap 和 latest.yml。保留上一版文件供差分下载。首次安装后，在设置 → 关于下载并重启安装更新。差分不可用时会下载完整安装包。
+0.2 起安装包统一交给 GitHub Actions 构建，本机用于开发和无头测试。T56/T57 工作流待落地。日期分支提供体验产物，正式标签触发版本校验、Windows 安装版及免安装版构建，发布时核对 latest.yml、安装包及其 .blockmap。保留前版资产以支持差分更新。

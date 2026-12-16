@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · 0.2 P10–P16 规划
+
+基于 cac9f8c 更新 README、PRD、DESIGN、ARCHITECTURE、PLUGIN-SDK、ROADMAP、TESTING 和 PROGRESS。应用中心位于系统设置，应用实例在画布创建，协作以独立插件组织。检查本地链接与需求验收编号。纯文档变更，未运行应用测试或打包。DSH 接口、分发许可与 Cate 参考版本待核实，下一步按路线图首批评审。回退可撤销本次文档提交。
+
 ## 2026-12-16 · Codex · 0.1.0 定版
 
 按用户要求将 33c08bb 合入 main。桌面 package.json、CHANGELOG、PROGRESS 同步 0.1.0，标签使用 0.1.0。类型及 Vitest 通过。下一步从标签生成 NSIS x64，核验版本、SHA512 和差分文件。未实测安装及跨版本升级，无签名证书。回退使用前版备份。

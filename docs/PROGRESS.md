@@ -1,5 +1,7 @@
 # OmniFlow 当前进度
 
+0.2 P10–P16 · Codex · 规划已整理，待评审 · 见[路线图](ROADMAP.md)。下一步为首批云端构建与应用 SDK 验证。
+
 0.1.0 · Codex · 源码定版 · main 集成、标签、Windows x64 安装包。
 
 第一版框架验收完成。T28、T32、T34 已合入 develop，最后验收版本 b4d06f3。大纲和书签延期。
