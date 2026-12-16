@@ -2,6 +2,7 @@ import { applyTextCommand } from "@omniflow/core";
 import { randomUUID } from "node:crypto";
 import {
   lstatSync,
+  copyFileSync,
   mkdirSync,
   readFileSync,
   realpathSync,
@@ -149,6 +150,62 @@ function load(db: DatabaseSync, workspaceId: string, selected?: string) {
   return { canvases, document };
 }
 
+// A writer holds BEGIN IMMEDIATE while a second connection reads the committed image.
+function protectWorkspace(path: string, id: string, file: string) {
+  const root = join(path, ".omniflow-backups");
+  if (!stat(root)) mkdirSync(root);
+  check(directory(root) === root);
+  const target = join(root, "before-0.2-" + id);
+  const existing = !!stat(target);
+  const copy = existing ? target : join(root, ".pending-" + randomUUID());
+  if (!existing) {
+    mkdirSync(copy);
+    const folder = join(copy, ".omniflow");
+    mkdirSync(folder);
+    database(file, (db) =>
+      db.prepare("VACUUM INTO ?").run(join(folder, "workspace.db")),
+    );
+    copyFileSync(
+      join(path, ".omniflow", "workspace.json"),
+      join(folder, "workspace.json"),
+    );
+    writeFileSync(
+      join(copy, "backup.json"),
+      JSON.stringify({ id, sourceSchema: 1, created: Date.now() }),
+      { flush: true, flag: "wx" },
+    );
+  }
+  const info = metadata(copy);
+  check(info.id === id);
+  database(
+    info.file,
+    (db) => {
+      verify(db, id);
+      check(
+        db.prepare("PRAGMA integrity_check").get()?.integrity_check === "ok",
+      );
+      for (const canvas of load(db, id).canvases) load(db, id, canvas.id);
+      if (
+        db.prepare("SELECT 1 FROM sqlite_schema WHERE name='snapshots'").get()
+      ) {
+        for (const row of db
+          .prepare("SELECT canvas,content,background FROM snapshots")
+          .iterate()) {
+          check(typeof row.content === "string");
+          validateDocument({
+            workspaceId: id,
+            canvasId: row.canvas,
+            revision: 0,
+            background: row.background,
+            history: { current: JSON.parse(row.content), past: [], future: [] },
+          });
+        }
+      }
+    },
+    true,
+  );
+  if (!existing) renameSync(copy, target);
+}
 // The first entry is the last successful selection. Only main-process dialogs supply paths.
 export class WorkspaceStore {
   private entries: Entry[] = [];
@@ -158,6 +215,23 @@ export class WorkspaceStore {
   constructor(userData: string) {
     this.registry = join(userData, "workspaces.v1.json");
     this.defaultPath = join(directory(userData), "default-workspace");
+  }
+  private protectedFiles = new Set<string>();
+  private write<T>(
+    db: DatabaseSync,
+    path: string,
+    id: string,
+    file: string,
+    action: () => T,
+  ) {
+    return transaction(db, () => {
+      verify(db, id);
+      if (!this.protectedFiles.has(file)) {
+        protectWorkspace(path, id, file);
+        this.protectedFiles.add(file);
+      }
+      return action();
+    });
   }
   private restore() {
     if (!stat(this.registry)) return;
@@ -190,7 +264,9 @@ export class WorkspaceStore {
       (db) => {
         verify(db, id);
         if (add)
-          return transaction(db, () => load(db, id, insertCanvas(db, add)));
+          return this.write(db, path, id, file, () =>
+            load(db, id, insertCanvas(db, add)),
+          );
         return load(db, id, target ?? known?.canvasId);
       },
       !add,
@@ -250,8 +326,7 @@ export class WorkspaceStore {
       const { file, id } = metadata(entry.path);
       check(id === entry.id, "conflict");
       database(file, (db) =>
-        transaction(db, () => {
-          verify(db, id);
+        this.write(db, entry.path, id, file, () => {
           const { document } = load(db, id, request.id);
           check(document.history.current.name === request.previous, "conflict");
           const history = applyTextCommand(document.history, {
@@ -268,8 +343,7 @@ export class WorkspaceStore {
       const { file, id } = metadata(entry.path);
       check(id === entry.id, "conflict");
       const copy = database(file, (db) =>
-        transaction(db, () => {
-          verify(db, id);
+        this.write(db, entry.path, id, file, () => {
           const row = db
             .prepare(
               "SELECT content,background FROM snapshots WHERE canvas=? AND id=?",
@@ -421,8 +495,7 @@ export class WorkspaceStore {
     const { file, id } = metadata(entry.path);
     check(id === entry.id, "conflict");
     database(file, (db) =>
-      transaction(db, () => {
-        verify(db, id);
+      this.write(db, entry.path, id, file, () => {
         this.persist(db, value);
       }),
     );

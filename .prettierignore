@@ -2,3 +2,5 @@
 pnpm-lock.yaml
 .alma-snapshots
 **/out
+apps/desktop/.local
+apps/desktop/test/fixtures/v1/workspace.json

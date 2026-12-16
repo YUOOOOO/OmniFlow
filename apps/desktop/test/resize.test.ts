@@ -52,17 +52,31 @@ it("accepts partial sizes and rejects invalid dimensions in snapshots", () => {
 });
 
 it("validates every pasted size and allows empty undo snapshots", () => {
-  const empty = applyTextCommand(history, { type: "remove", ids: new Set([node.id]) });
+  const empty = applyTextCommand(history, {
+    type: "remove",
+    ids: new Set([node.id]),
+  });
   expect(empty.current.nodes).toEqual([]);
   const sized = { ...node, width: 380, height: 200 };
-  expect(() => applyTextCommand(empty, {
-    type: "paste", nodes: [sized, { ...node, id: "b", height: 0 }],
-  })).toThrow(RangeError);
+  expect(() =>
+    applyTextCommand(empty, {
+      type: "paste",
+      nodes: [sized, { ...node, id: "b", height: 0 }],
+    }),
+  ).toThrow(RangeError);
   const pasted = applyTextCommand(empty, { type: "paste", nodes: [sized] });
   expect(pasted.current.nodes).toEqual([sized]);
   validateDocument({ ...doc, history: pasted });
   const undone = applyTextCommand(pasted, { type: "undo" });
   expect(undone.current).toEqual(empty.current);
   validateDocument({ ...doc, history: undone });
-  expect(() => validateDocument({ ...doc, history: { ...undone, future: [{ ...current, nodes: [{ ...node, width: -1 }] }] } })).toThrow();
+  expect(() =>
+    validateDocument({
+      ...doc,
+      history: {
+        ...undone,
+        future: [{ ...current, nodes: [{ ...node, width: -1 }] }],
+      },
+    }),
+  ).toThrow();
 });

@@ -1,6 +1,6 @@
 {
   "name": "@omniflow/desktop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "main": "out/main/index.js",
   "scripts": {
@@ -54,6 +54,9 @@
         "to": "icon.ico"
       }
     ],
+    "portable": {
+      "artifactName": "OmniFlow-Portable-${version}.exe"
+    },
     "nsis": {
       "createDesktopShortcut": true,
       "shortcutName": "OmniFlow",

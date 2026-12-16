@@ -32,6 +32,10 @@ export type TextNode = Readonly<{
   width?: number;
   height?: number;
 }>;
+// In schema 1 groups share the text field with input instances.
+export function legacyNodeKind(node: TextNode) {
+  return node.group ? "group" : "input";
+}
 export type TextCanvas = Readonly<{
   id: string;
   name: string;

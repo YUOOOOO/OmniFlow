@@ -1,0 +1,85 @@
+name: Windows upgrade
+on:
+  push:
+    branches: ["[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]"]
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Check baseline and release ancestry
+        run: |
+          if ((git rev-parse '0.1.0^{commit}') -ne 'cac9f8cc312f9d1322f7285038c8774df34b0414') { throw 'Baseline mismatch' }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
+            if ($env:GITHUB_REF_NAME -ne $version) { throw 'Version mismatch' }
+            git merge-base --is-ancestor HEAD origin/main
+            if ($LASTEXITCODE) { throw 'Tag outside main' }
+          }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Build x64 installer and portable
+        working-directory: apps/desktop
+        run: pnpm exec electron-builder --win nsis portable --x64 --publish never
+      - name: Prepare original client
+        run: git worktree add --detach "$env:RUNNER_TEMP/old" 0.1.0
+      - run: pnpm install --frozen-lockfile
+        working-directory: ${{ runner.temp }}/old
+      - run: pnpm build
+        working-directory: ${{ runner.temp }}/old
+      - run: pnpm exec electron-builder --win nsis --x64 --publish never
+        working-directory: ${{ runner.temp }}/old/apps/desktop
+      - name: Verify feed with 0.1.0 and silently upgrade
+        run: |
+          $release = Resolve-Path apps/desktop/.local/release
+          node apps/desktop/check-update.mjs "$env:RUNNER_TEMP/old" "$release"
+          if ($LASTEXITCODE) { throw 'Update metadata rejected' }
+          $version = (Get-Content apps/desktop/package.json -Raw | ConvertFrom-Json).version
+          function Install-AndCheck($folder, $expected) {
+            $setup = @(Get-ChildItem "$folder/*.exe" | Where-Object Name -NotMatch Portable)
+            if ($setup.Count -ne 1) { throw 'Expected one installer' }
+            $result = Start-Process $setup[0].FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+            if ($result.ExitCode) { throw 'Installation failed' }
+            $exe = Get-Item "$env:LOCALAPPDATA/Programs/*/OmniFlow.exe" -ErrorAction Stop
+            if ($exe.VersionInfo.ProductVersion -ne $expected) { throw 'Installed version mismatch' }
+          }
+          Install-AndCheck "$env:RUNNER_TEMP/old/apps/desktop/.local/release" '0.1.0'
+          Install-AndCheck $release $version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64
+          include-hidden-files: true
+          if-no-files-found: error
+          path: |
+            apps/desktop/.local/release/*.exe
+            apps/desktop/.local/release/*.blockmap
+            apps/desktop/.local/release/latest.yml
+  draft:
+    if: github.ref_type == 'tag'
+    needs: build
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Windows-x64
+          path: release
+      - run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

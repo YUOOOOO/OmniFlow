@@ -7,7 +7,7 @@
     "build": "pnpm --filter @omniflow/desktop build",
     "smoke": "pnpm --filter @omniflow/desktop smoke",
     "lint": "eslint .",
-    "format:check": "prettier --check .",
+    "format:check": "prettier --check . --end-of-line auto",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run packages/core apps/desktop/test"
   },

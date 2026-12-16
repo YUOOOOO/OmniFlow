@@ -94,6 +94,7 @@ import "@xyflow/react/dist/style.css";
 import "./canvas.css";
 import { CanvasToolbar } from "./CanvasToolbar";
 
+import { legacyNodeKind } from "@omniflow/core";
 import { usePreferences } from "./preferences";
 
 import { BackgroundMenu } from "./BackgroundMenu";
@@ -636,53 +637,57 @@ function CanvasView({ editor, session }: Props) {
   const notes: Note[] = layerOrder(displayed)
     .filter((n) => !hidden.has(n.id))
     .filter((n) => !n.groupId || !collapsed.has(n.groupId))
-    .map(({ id, text, position, width, height, group, groupId }, index) => ({
-      zIndex: index,
-      draggable: locked.has(id) ? false : undefined,
-      id,
-      type: "note",
-      selected: selected.has(id),
-      className:
-        groupId && selectedContainers.has(groupId)
-          ? "in-selected-container"
-          : undefined,
-      measured: (preview?.measured ?? measured).get(id),
-      position,
-      data: {
-        group:
-          group?.collapsed && id === revealed
-            ? { ...group, collapsed: false }
-            : group,
-        drop: dropTargets.has(id),
-        text,
+    .map((node, index) => {
+      const { id, text, position, width, height, group, groupId } = node;
+      return {
+        zIndex: index,
+        draggable: locked.has(id) ? false : undefined,
+        id,
+        type: "note",
+        selected: selected.has(id),
+        className:
+          groupId && selectedContainers.has(groupId)
+            ? "in-selected-container"
+            : undefined,
+        measured: (preview?.measured ?? measured).get(id),
         position,
-        width,
-        height,
-        preview: (value) => {
-          setBaseline((previous) =>
-            value ? (previous ?? measured) : undefined,
-          );
-          setSize(value);
+        data: {
+          group:
+            group?.collapsed && id === revealed
+              ? { ...group, collapsed: false }
+              : group,
+          drop: dropTargets.has(id),
+          text,
+          position,
+          width,
+          height,
+          preview: (value) => {
+            setBaseline((previous) =>
+              value ? (previous ?? measured) : undefined,
+            );
+            setSize(value);
+          },
+          resize: (value) =>
+            dispatch({
+              type: "resize",
+              id,
+              measured: baseline ?? measured,
+              ...value,
+            }),
+          resizing: resizing === id,
+          editing: !locked.has(id) && editing === id && measured.has(id),
+          edit: () => {
+            if (!locked.has(id)) setEditing(id);
+          },
+          commit: (text, finished) => {
+            if (legacyNodeKind(node) === "group")
+              dispatch({ type: "edit", id, text });
+            else editor.edit(id, text, finished);
+            if (finished) setEditing(undefined);
+          },
         },
-        resize: (value) =>
-          dispatch({
-            type: "resize",
-            id,
-            measured: baseline ?? measured,
-            ...value,
-          }),
-        resizing: resizing === id,
-        editing: !locked.has(id) && editing === id && measured.has(id),
-        edit: () => {
-          if (!locked.has(id)) setEditing(id);
-        },
-        commit: (text, finished) => {
-          if (group) dispatch({ type: "edit", id, text });
-          else editor.edit(id, text, finished);
-          if (finished) setEditing(undefined);
-        },
-      },
-    }));
+      };
+    });
   const snapshotDialog = useRef<HTMLDialogElement>(null);
   const [snapshots, setSnapshots] = useState<
     { id: string; time: number; count: number }[] | null

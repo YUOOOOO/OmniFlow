@@ -1,5 +1,11 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P16 T56/T57、P17 T35 升级路径
+
+基于 d620b28，在 workspace-store 首写事务内生成独立 v1 备份，校验失败阻止写入，部分副本隔离。core 与 Canvas 按 group 区分旧文本。compat、fixtures/v1 和 updates 覆盖 cac9f8c 同源脱敏样本、重开、历史、快照、跨画布、备份故障与保存失败。桌面版本设为 0.2.0 供候选验证，windows.yml 与 check-update.mjs 在云端构建并验证，标签只建草稿。README、TESTING、CHANGELOG 和 PROGRESS 同步。格式检查适配换行、排除本机缓存和原始元数据，navigation.css 和 resize.test.ts 仅格式化。
+
+本地 format:check、lint、typecheck、74 项测试、build 和模拟更新清单解析通过。未本地打包。云端覆盖安装待推送验证，真实源差分与交互待正式环境，插件异常待接入。当前沿用 v1，无结构迁移。回退按 README 另存后恢复独立副本。
+
 ## 2026-12-16 · Codex · 0.2 P17 兼容要求
 
 基于 540476d 同步 PRD、ARCHITECTURE、PLUGIN-SDK、ROADMAP、TESTING 和 PROGRESS。首批先做旧文本适配与失败恢复，每批必验。已检查五份文档的 P17 引用、本地链接及 0.1.0 标签指向。仅修改文档，应用测试和实际升级演练待开发时执行。回退可撤销本次文档提交。
