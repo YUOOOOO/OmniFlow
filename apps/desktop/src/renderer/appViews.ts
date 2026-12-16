@@ -22,7 +22,7 @@ const views: Record<WindowApp["id"], ViewRegistration> = {
   notes: {
     View: lazy(() => import("./MarkdownNote")),
     enabled: (preferences) => preferences.notesEnabled,
-    icon: "✎",
+    icon: "M5 3h14v13l-5 5H5zM14 21v-5h5M9 8h6M9 12h4",
     title: (text) =>
       text
         .split("\n", 1)[0]

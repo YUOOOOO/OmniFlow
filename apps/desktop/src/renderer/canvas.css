@@ -233,20 +233,75 @@
   padding: 0;
   color: var(--ink);
 }
-.app-window header {
+.app-frame {
+  container-type: inline-size;
+}
+.app-titlebar {
   display: flex;
-  gap: 6px;
   align-items: center;
-  min-height: 42px;
-  padding: 0 10px 0 14px;
+  gap: 4px;
+  flex: 0 0 38px;
+  padding: 0 6px 0 10px;
+  background: color-mix(in srgb, var(--muted) 7%, var(--card));
   border-bottom: 1px solid var(--dot);
-  cursor: move;
+  cursor: grab;
+  user-select: none;
 }
-.app-window header b {
+.app-titlebar:active {
+  cursor: grabbing;
+}
+.app-frame:modal .app-titlebar {
+  cursor: default;
+}
+.selected .app-titlebar,
+.app-frame:modal .app-titlebar {
+  background: color-mix(in srgb, var(--focus) 9%, var(--card));
+}
+.app-titlebar .app-symbol {
+  display: grid;
+  place-items: center;
+  color: var(--focus);
+  margin-right: 3px;
+}
+.app-titlebar .app-label {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  margin-right: 5px;
+  padding-right: 10px;
+  border-right: 1px solid var(--dot);
+}
+.app-titlebar b {
   flex: 1;
-  font-size: 14px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
 }
-.app-window button:not(.note-resize),
+.app-titlebar button {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.app-titlebar button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.app-frame:has(> .app-content[hidden]):not(:modal) .app-titlebar {
+  flex: 1;
+  border-bottom: 0;
+}
+@container (max-width:260px) {
+  .app-titlebar .app-label,
+  .app-titlebar small {
+    display: none;
+  }
+}
 .app-center button,
 .app-tools select,
 .app-search {
@@ -298,19 +353,6 @@
 }
 .app-frame:modal::backdrop {
   background: color-mix(in srgb, var(--ink) 32%, transparent);
-}
-.app-frame header b {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.app-frame header > span {
-  color: var(--focus);
-}
-.app-frame header button {
-  flex-shrink: 0;
-  width: auto;
 }
 .app-tools {
   display: flex;

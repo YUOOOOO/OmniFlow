@@ -16,6 +16,24 @@ class ViewBoundary extends Component<{ children: ReactNode; message: string }> {
   }
 }
 
+function WindowIcon({ path }: { path: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={path} />
+    </svg>
+  );
+}
+
 type WindowProps = Omit<AppViewProps, "focused" | "visible"> & {
   app: WindowApp;
   width?: number;
@@ -80,10 +98,11 @@ export function AppWindow({
           if (focused) e.stopPropagation();
         }}
       >
-        <header onDoubleClick={toggleFocus}>
-          <span aria-hidden="true" title={label}>
-            {icon}
+        <header className="app-titlebar" onDoubleClick={toggleFocus}>
+          <span className="app-symbol" title={label}>
+            <WindowIcon path={icon} />
           </span>
+          {name !== label && <span className="app-label">{label}</span>}
           <b title={name}>{name}</b>
           {collapsed && (
             <small>
@@ -107,7 +126,7 @@ export function AppWindow({
                 setMini(!mini);
               }}
             >
-              {mini ? "＋" : "−"}
+              <WindowIcon path={mini ? "M5 15l7-7 7 7" : "M5 17h14"} />
             </button>
           )}
           <button
@@ -117,7 +136,13 @@ export function AppWindow({
             onDoubleClick={(e) => e.stopPropagation()}
             onClick={toggleFocus}
           >
-            {focused ? restore : "⛶"}
+            <WindowIcon
+              path={
+                focused
+                  ? "M20 10h-6V4m0 6 7-7M4 14h6v6m0-6-7 7"
+                  : "M14 4h6v6M20 4l-7 7M10 20H4v-6m0 6 7-7"
+              }
+            />
           </button>
         </header>
         <div

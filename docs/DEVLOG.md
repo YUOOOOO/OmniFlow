@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P11/P17 标题栏
+
+cef16d3 仍沿用字符按钮。AppWindow、appViews 和 canvas.css 调整为图标、应用名、首行标题和紧凑窗口控件。格式、lint、类型、75 项测试、构建通过。Edge 无头模拟工作区核对长标题截图、180px 宽度、右键调整及撤销、专注、最小化、重开与复制。待实机高分屏验收。可回退 cef16d3。
+
 ## 2026-12-16 · Codex · P11/T35/P17
 
 基于 ad2fd75，核查 Cate bf56e4c 及 MIT。core 清单和桌面 appViews、AppWindow 接管窗口展示与按需加载，Canvas、Applications、commands、MarkdownNote 及样式同步。笔记以首行作为标题。格式、lint、类型、75 项测试和源码构建通过。Edge 无头模拟工作区验证双击创建、右键调整、撤销、专注与正文 Esc、最小化、同一编辑器保留、刷新、多实例与复制粘贴。未测原生输入法、真实第二种窗口应用与原生嵌入视图。下一步用第二种应用验收，回退 ad2fd75 可直接读原数据。
