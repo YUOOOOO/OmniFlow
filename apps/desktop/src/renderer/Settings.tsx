@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { AppCenter } from "./Applications";
 import { version } from "../../package.json";
 import {
   defaults,
@@ -79,6 +80,7 @@ const categories = [
   "canvas",
   "operation",
   "shortcuts",
+  "apps",
   "about",
 ] as const;
 type Category = (typeof categories)[number];
@@ -90,6 +92,7 @@ const icons: Record<Category, string> = {
   appearance: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 0v18m3-17v16m3-14v12",
   canvas: "M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z",
   operation: "M4 3.5 20.5 11l-7 2.3L11 20.5Z",
+  apps: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM17 14v7m-3-3.5h6",
   about: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 8v5m0-9v.5",
 };
 function SettingRow({
@@ -312,6 +315,8 @@ function CategoryContent({ category }: { category: Category }) {
       );
     case "shortcuts":
       return <Shortcuts />;
+    case "apps":
+      return <AppCenter />;
     case "about":
       return (
         <>
@@ -350,6 +355,7 @@ export function Settings({
         canvas: "画布",
         operation: "操作",
         shortcuts: zh ? "快捷键" : "Shortcuts",
+        apps: "应用中心",
         about: "关于",
       }
     : {
@@ -358,6 +364,7 @@ export function Settings({
         canvas: "Canvas",
         operation: "Interaction",
         shortcuts: zh ? "快捷键" : "Shortcuts",
+        apps: "App Center",
         about: "About",
       };
   useLayoutEffect(() => {

@@ -10,7 +10,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { applyTextCommand, legacyNodeKind } from "@omniflow/core";
+import {
+  applicationFor,
+  applications,
+  createInstance,
+  applyTextCommand,
+  legacyNodeKind,
+} from "@omniflow/core";
 import { WorkspaceStore } from "../src/main/workspace-store";
 import { copyNodes, pasteNodes } from "../src/renderer/nodeClipboard";
 const start = { type: "start", zh: true, background: "dots" } as const;
@@ -117,4 +123,33 @@ test("failed backup, abandoned staging and corrupt backup never replace source",
     ...expected,
     revision: 3,
   });
+});
+
+test("P17 retains missing and future applications beside editable legacy text", ({
+  onTestFinished,
+}) => {
+  const { root, store, doc } = setup(onTestFinished);
+  const note = createInstance(applications[1], "note", { x: 1, y: 2 });
+  const nodes = [
+    { ...note, text: "草稿" },
+    ...["third-party", "notes"].map((type, i) => ({
+      ...note,
+      id: "future" + i,
+      groupId: "container",
+      app: { type, version: 99, payload: { nested: [42] }, extra: "preserve" },
+    })),
+  ];
+  const pasted = applyTextCommand(doc.history, { type: "paste", nodes });
+  const history = applyTextCommand(pasted, {
+    type: "edit",
+    id: "sample",
+    text: "邻居",
+  });
+  store.save({ ...doc, history });
+  const current = new WorkspaceStore(root).navigate(start)!.document.history
+    .current;
+  expect(current.nodes.slice(-3)).toEqual(nodes);
+  expect(current.nodes.slice(-3).map((n) => applicationFor(n.app)?.id)).toEqual(
+    ["notes", undefined, undefined],
+  );
 });

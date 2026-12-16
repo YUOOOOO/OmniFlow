@@ -21,7 +21,39 @@ export * from "./groups";
 export * from "./commands";
 
 export type Point = Readonly<{ x: number; y: number }>;
+export const applications = [
+  { id: "input", zh: "输入", en: "Input", version: 1, window: false },
+  { id: "notes", zh: "笔记", en: "Notes", version: 1, window: true },
+] as const;
+export type Application = (typeof applications)[number];
+export type AppInstance = Readonly<{
+  type: string;
+  version: number;
+  payload?: unknown;
+}>;
+export function applicationFor(app?: AppInstance) {
+  if (!app) return applications[0];
+  return applications.find(
+    (item) => item.id === app.type && item.version === app.version,
+  );
+}
+export function createInstance(
+  app: Application,
+  id: string,
+  position: Point,
+): TextNode {
+  const base = { id, position, text: "" };
+  return app.window
+    ? {
+        ...base,
+        app: { type: app.id, version: app.version },
+        width: 380,
+        height: 260,
+      }
+    : base;
+}
 export type TextNode = Readonly<{
+  app?: AppInstance;
   id: string;
   position: Point;
   text: string;

@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T35 P10/P11 P17
+
+基于 a3423b3，core 注册输入与笔记，主进程 validation 校验 app，保留未知载荷。Applications、Settings、preferences、Canvas、BackgroundMenu 和样式支持启停、搜索、快捷创建和窗口，更新 T22–T24 菜单路径和 compat 测试。双击起初无法触发菜单，改用画布捕获事件。格式、lint、类型、75 项测试、源码构建通过。Edge 无头配模拟工作区桥验证右键、双击、快捷创建、专注、最小化、停用刷新再启用。原生输入法、缩放拖动及完整 Electron 回归待验，下一步补三级配置和 Markdown。回退先另存含 app 的数据，再恢复升级前独立副本。
+
 ## 2026-12-16 · Codex · P16/P17 复测结果
 
 9dd5792 的 [运行 49733762030](https://github.com/YUOOOOO/OmniFlow/actions/runs/49733762030) 通过静态检查、测试、构建、旧版更新器模拟正式源清单解析、Windows 0.1.0 至 0.2.0 静默覆盖安装及 EXE 和 app.asar 哈希核对，Windows-x64 上传成功。正式渠道下载、差分和界面交互待验。回退使用首次写入前的独立备份副本。

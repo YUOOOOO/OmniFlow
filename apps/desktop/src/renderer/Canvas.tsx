@@ -94,7 +94,15 @@ import "@xyflow/react/dist/style.css";
 import "./canvas.css";
 import { CanvasToolbar } from "./CanvasToolbar";
 
-import { legacyNodeKind } from "@omniflow/core";
+import { AppPicker } from "./Applications";
+import {
+  applicationFor,
+  applications,
+  createInstance,
+  type AppInstance,
+  type Application,
+  legacyNodeKind,
+} from "@omniflow/core";
 import { usePreferences } from "./preferences";
 
 import { BackgroundMenu } from "./BackgroundMenu";
@@ -125,6 +133,8 @@ type SizePreview = {
 };
 type Note = Node<
   {
+    app?: AppInstance;
+    locked: boolean;
     group?: Group;
     drop?: boolean;
     text: string;
@@ -224,7 +234,30 @@ function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
 }
 function NoteView({ data, id, selected }: NodeProps<Note>) {
   const labels = useLabels();
-  const { zh } = usePreferences();
+  const { zh, preferences } = usePreferences();
+  const app = applicationFor(data.app);
+  if (!app || (app.window && !preferences.notesEnabled))
+    return (
+      <div className="note" style={{ width: data.width, height: data.height }}>
+        <b>
+          {app
+            ? zh
+              ? "笔记已停用"
+              : "Notes disabled"
+            : zh
+              ? "应用不可用"
+              : "App unavailable"}
+        </b>
+        <small>
+          {app
+            ? zh
+              ? "在应用中心重新启用"
+              : "Enable in App Center"
+            : data.app?.type}
+        </small>
+      </div>
+    );
+  if (app.window) return <NoteWindow id={id} data={data} selected={selected} />;
   if (data.group)
     return (
       <div
@@ -302,6 +335,88 @@ function NoteView({ data, id, selected }: NodeProps<Note>) {
       {selected && data.resizing && !data.editing && (
         <SizeControls id={id} data={data} />
       )}
+    </div>
+  );
+}
+function NoteWindow({
+  id,
+  data,
+  selected,
+}: Pick<NodeProps<Note>, "id" | "data" | "selected">) {
+  const { zh, preferences } = usePreferences();
+  const [mini, setMini] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = zh ? "笔记" : "Notes";
+  const focus = zh ? "专注" : "Focus";
+  const restore = zh ? "还原" : "Restore";
+  function toggleFocus() {
+    const el = dialog.current!;
+    if (el.open) el.close();
+    else el.showModal();
+  }
+  const content = (
+    <textarea
+      className="nodrag nopan nowheel nokey"
+      aria-label={zh ? "笔记内容" : "Note content"}
+      readOnly={data.locked}
+      value={data.text}
+      onChange={(event) => data.commit(event.target.value, false)}
+      onBlur={(event) => data.commit(event.target.value, true)}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+          event.preventDefault();
+          if (dialog.current?.open) dialog.current.close();
+          else event.currentTarget.blur();
+        }
+      }}
+    />
+  );
+  return (
+    <div
+      className="note app-window"
+      data-lines={preferences.noteLines}
+      style={{
+        width: data.width ?? 380,
+        height: mini ? 44 : (data.height ?? 260),
+      }}
+    >
+      <header onDoubleClick={toggleFocus}>
+        <b>{title}</b>
+        {mini && <small>{zh ? "已最小化" : "Minimized"}</small>}
+        <button
+          className="nodrag"
+          aria-label={mini ? restore : zh ? "最小化" : "Minimize"}
+          onDoubleClick={(e) => e.stopPropagation()}
+          onClick={() => setMini(!mini)}
+        >
+          {mini ? "＋" : "−"}
+        </button>
+        <button
+          className="nodrag"
+          aria-label={focus}
+          onClick={toggleFocus}
+          onDoubleClick={(e) => e.stopPropagation()}
+        >
+          ⛶
+        </button>
+      </header>
+      {!mini && content}
+      {!mini && selected && !data.locked && (
+        <SizeControls id={id} data={data} />
+      )}
+      <dialog
+        className="app-focus nodrag nopan nokey"
+        ref={dialog}
+        aria-label={focus}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <header onDoubleClick={toggleFocus}>
+          <b>{title}</b>
+          <button onClick={toggleFocus}>{restore}</button>
+        </header>
+        {content}
+      </dialog>
     </div>
   );
 }
@@ -423,13 +538,31 @@ function CanvasView({ editor, session }: Props) {
   }, [memory, flow.setViewport]);
 
   const [menu, setMenu] = useState<{ point: Point; nodeId?: string }>();
+  useLayoutEffect(
+    () =>
+      commands.register({
+        id: "createNote",
+        name: { zh: "新建笔记", en: "New note" },
+        category: "plugins",
+        defaults: ["Ctrl+Alt+N"],
+        run: () =>
+          addText(
+            { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+            applications[1],
+          ),
+      }),
+    [preferences.notesEnabled, flow, dispatch],
+  );
   const panned = useRef(false);
-  function addText(point: Point) {
+  const [picker, setPicker] = useState<Point>();
+  function addText(point: Point, app: Application = applications[0]) {
+    setPicker(undefined);
+    if (app.window && !preferences.notesEnabled) return;
     const id = crypto.randomUUID();
     const position = flow.screenToFlowPosition(point);
-    dispatch({ type: "add", node: { id, position, text: "" } });
+    dispatch({ type: "add", node: createInstance(app, id, position) });
     setSelected(new Set([id]));
-    setEditing(id);
+    setEditing(app.window ? undefined : id);
     setTool("select");
   }
 
@@ -652,6 +785,8 @@ function CanvasView({ editor, session }: Props) {
         measured: (preview?.measured ?? measured).get(id),
         position,
         data: {
+          app: node.app,
+          locked: locked.has(id),
           group:
             group?.collapsed && id === revealed
               ? { ...group, collapsed: false }
@@ -984,6 +1119,14 @@ function CanvasView({ editor, session }: Props) {
             }
           }
         }}
+        onDoubleClickCapture={(event) => {
+          if (
+            tool === "select" &&
+            event.target instanceof Element &&
+            event.target.classList.contains("react-flow__pane")
+          )
+            setPicker({ x: event.clientX, y: event.clientY });
+        }}
         onPaneClick={(event) => {
           if (tool !== "text" || event.button !== 0) return;
           addText({ x: event.clientX, y: event.clientY });
@@ -1101,10 +1244,19 @@ function CanvasView({ editor, session }: Props) {
         select={setSelected}
         reveal={setRevealed}
       />
+      {picker && (
+        <AppPicker
+          point={picker}
+          choose={(app) => addText(picker, app)}
+          close={() => setPicker(undefined)}
+        />
+      )}
       {menu && (
         <BackgroundMenu
           options={options}
-          frame={!!group || protectedNode || picked.length > 1}
+          frame={
+            !!target?.data.app || !!group || protectedNode || picked.length > 1
+          }
           collapsed={protectedNode || picked.length > 1 || group?.collapsed}
           canPaste={hasClipboard()}
           onEditAction={(action, point) => {
@@ -1129,7 +1281,7 @@ function CanvasView({ editor, session }: Props) {
             }
           }
           primary={() =>
-            menu.nodeId ? setEditing(menu.nodeId) : addText(menu.point)
+            menu.nodeId ? setEditing(menu.nodeId) : setPicker(menu.point)
           }
           selectAll={() => setSelected(new Set(notes.map((note) => note.id)))}
           reset={() => commands.execute("reset")}

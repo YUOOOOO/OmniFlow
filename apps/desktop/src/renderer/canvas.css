@@ -227,3 +227,98 @@ h1::before {
   color: var(--ink);
   background: var(--card);
 }
+
+.note.app-window {
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--ink);
+}
+.app-window header {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 10px 0 14px;
+  border-bottom: 1px solid var(--dot);
+  cursor: move;
+}
+.app-window header b {
+  flex: 1;
+  font-size: 14px;
+}
+.app-window button:not(.note-resize),
+.app-center button,
+.app-tools select,
+.app-search {
+  color: var(--ink);
+  background: var(--hover);
+  border: 1px solid transparent;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.app-window button:hover,
+.app-center button:hover,
+.app-search:focus {
+  border-color: var(--focus);
+}
+.app-window textarea {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 16px;
+  font: 16px/28px system-ui;
+  field-sizing: fixed;
+}
+.app-window[data-lines="true"] textarea {
+  background: repeating-linear-gradient(
+      transparent 0 27px,
+      var(--dot) 27px 28px
+    )
+    0 12px local;
+}
+.app-focus {
+  background: var(--card);
+  border: 1px solid var(--dot);
+  border-radius: 16px;
+  width: min(90vw, 900px);
+  height: 80vh;
+  padding: 0;
+  color: var(--ink);
+}
+.app-focus[open] {
+  display: flex;
+  flex-direction: column;
+}
+.app-focus::backdrop {
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+}
+.app-tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.app-search {
+  min-width: 0;
+  flex: 1;
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+.app-tools select option {
+  background: var(--card);
+}
+.app-center label {
+  font-size: 13px;
+}
+.app-center input {
+  accent-color: var(--focus);
+}
+.app-center button[aria-checked="true"] {
+  color: var(--focus);
+}
+.context-menu.app-picker {
+  width: min(244px, 100vw - 12px);
+}
+.app-picker .app-search {
+  margin-bottom: 6px;
+}

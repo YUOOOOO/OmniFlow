@@ -110,6 +110,7 @@ export function validateDocument(
         record(node) &&
           Object.keys(node).every((key) =>
             [
+              "app",
               "id",
               "position",
               "text",
@@ -121,6 +122,12 @@ export function validateDocument(
               "locked",
             ].includes(key),
           ) &&
+          (node.app === undefined ||
+            (!node.group &&
+              record(node.app) &&
+              typeof node.app.type === "string" &&
+              node.app.type.length > 0 &&
+              Number.isSafeInteger(node.app.version))) &&
           (node.hidden === undefined || typeof node.hidden === "boolean") &&
           (node.locked === undefined || typeof node.locked === "boolean") &&
           validDimension(node.width) &&

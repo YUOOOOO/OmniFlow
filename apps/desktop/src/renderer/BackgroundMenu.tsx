@@ -110,7 +110,7 @@ export function BackgroundMenu({
       ))}
       {!frame &&
         action(
-          node ? (zh ? "编辑文本" : "Edit text") : zh ? "添加文本" : "Add text",
+          node ? (zh ? "编辑文本" : "Edit text") : zh ? "添加节点" : "Add node",
           primary,
         )}
       {node && !collapsed && action(zh ? "调整尺寸" : "Resize", node.resize)}
