@@ -4,7 +4,11 @@ import { WorkspaceStore } from "./workspace-store";
 import { check, navigation, WorkspaceError } from "./validation";
 import type { Result } from "../workspace";
 
-export function registerWorkspace(window: BrowserWindow, userData: string) {
+export function registerWorkspace(
+  window: BrowserWindow,
+  userData: string,
+  updates: { finish: (saved: boolean) => boolean },
+) {
   const store = new WorkspaceStore(userData);
   const contents = window.webContents;
   let navigating = false;
@@ -81,10 +85,8 @@ export function registerWorkspace(window: BrowserWindow, userData: string) {
       )
         return;
       token = undefined;
-      if (saved) {
-        confirmed = true;
-        window.close();
-      }
+      confirmed = saved;
+      if (!updates.finish(saved) && saved) window.close();
     },
   );
 }

@@ -65,7 +65,8 @@ for (const dpr of [1, 1.25])
         await notes().waitFor();
       }
       await page.mouse.click(230, 190, right);
-      await choose("添加文本", "Add text");
+      await choose("添加节点", "Add node");
+      await page.locator(".app-picker button").first().click();
       await page.locator("textarea").fill("T24");
       await key("Escape");
       await page.mouse.click(90, 300, right);
@@ -79,7 +80,8 @@ for (const dpr of [1, 1.25])
           h: globalThis.innerHeight,
         }));
         await page.mouse.click(viewport.w - 75, viewport.h - 120, right);
-        await choose("添加文本", "Add text");
+        await choose("添加节点", "Add node");
+        await page.locator(".app-picker button").first().click();
         await page.locator("textarea").fill("External target");
         await key("Escape");
         const target = await notes()
@@ -260,7 +262,8 @@ for (const dpr of [1, 1.25])
 
       const viewportWidth = await page.evaluate(() => globalThis.innerWidth);
       await page.mouse.click(viewportWidth - 90, 135, right);
-      await choose("添加文本", "Add text");
+      await choose("添加节点", "Add node");
+      await page.locator(".app-picker button").first().click();
       await page.locator("textarea").fill("Second");
       await key("Escape");
       const second = () => notes().filter({ hasText: "Second" });

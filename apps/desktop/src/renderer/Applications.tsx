@@ -1,0 +1,142 @@
+import { useState, useRef, useLayoutEffect } from "react";
+import { applications, type Application, type Point } from "@omniflow/core";
+import { usePreferences } from "./preferences";
+import { appEnabled } from "./appViews";
+function useCatalog() {
+  const { zh, preferences } = usePreferences();
+  const [query, setQuery] = useState("");
+  const source = zh ? "内置" : "Built-in";
+  const items = applications.filter((a) =>
+    [a.zh, a.en, source, "OmniFlow"].some((s) =>
+      s.toLowerCase().includes(query.trim().toLowerCase()),
+    ),
+  );
+  const search = (
+    <input
+      type="search"
+      className="app-search"
+      aria-label={zh ? "搜索应用" : "Search apps"}
+      placeholder={zh ? "搜索名称或来源" : "Search name or source"}
+      value={query}
+      onChange={(e) => setQuery(e.target.value)}
+    />
+  );
+  return {
+    items,
+    search,
+    source,
+    zh,
+    enabled: (a: Application) => appEnabled(a, preferences),
+  };
+}
+export function AppCenter() {
+  const { items, search, source, zh, enabled } = useCatalog();
+  const { preferences, update } = usePreferences();
+  const [filter, setFilter] = useState("all");
+  const matches = filter === "all" || filter === "installed" ? items : [];
+  return (
+    <div className="app-center">
+      <div className="app-tools">
+        {search}
+        <select
+          aria-label={zh ? "筛选应用" : "Filter apps"}
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
+          <option value="all">{zh ? "全部" : "All"}</option>
+          <option value="installed">{zh ? "已安装" : "Installed"}</option>
+          <option value="available">{zh ? "可安装" : "Available"}</option>
+          <option value="updates">{zh ? "有更新" : "Updates"}</option>
+        </select>
+      </div>
+      {!matches.length && <p>{zh ? "没有匹配的应用" : "No matching apps"}</p>}
+      {matches.map((app) => (
+        <div className="setting-row" key={app.id}>
+          <div>
+            <b>{zh ? app.zh : app.en}</b>
+            <p>{source} · OmniFlow · v1.0</p>
+            <p>{zh ? "权限：仅当前节点内容" : "Access: this node only"}</p>
+            {app.id === "notes" && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={preferences.noteLines}
+                  onChange={(e) => update({ noteLines: e.target.checked })}
+                />
+                {zh ? "显示横线" : "Show ruled lines"}
+              </label>
+            )}
+          </div>
+          {app.id === "notes" ? (
+            <button
+              role="switch"
+              aria-label={zh ? "启用笔记" : "Enable Notes"}
+              aria-checked={enabled(app)}
+              onClick={() => update({ notesEnabled: !enabled(app) })}
+            >
+              {enabled(app)
+                ? zh
+                  ? "已启用"
+                  : "Enabled"
+                : zh
+                  ? "已停用"
+                  : "Disabled"}
+            </button>
+          ) : (
+            <span>{zh ? "始终启用" : "Always on"}</span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+export function AppPicker({
+  point,
+  choose,
+  close,
+}: {
+  point: Point;
+  choose: (app: Application) => void;
+  close: () => void;
+}) {
+  const { items, search, zh, enabled } = useCatalog();
+  const ref = useRef<HTMLDivElement>(null);
+  const matches = items.filter(enabled);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    el.showPopover();
+    el.querySelector("input")?.focus();
+    return () => el.hidePopover();
+  }, []);
+  return (
+    <div
+      className="context-menu app-picker"
+      popover="auto"
+      ref={ref}
+      style={{
+        left: Math.max(6, Math.min(point.x, window.innerWidth - 250)),
+        top: Math.max(36, Math.min(point.y, window.innerHeight - 180)),
+      }}
+      onToggle={(event) => {
+        if (event.newState === "closed") close();
+      }}
+      onKeyDown={(e) => {
+        if (
+          e.key === "Enter" &&
+          !e.nativeEvent.isComposing &&
+          e.target instanceof HTMLInputElement &&
+          matches[0]
+        )
+          choose(matches[0]);
+      }}
+    >
+      {search}
+      {matches.map((app) => (
+        <button key={app.id} onClick={() => choose(app)}>
+          {zh ? app.zh : app.en}
+        </button>
+      ))}
+      {!matches.length && <span>{zh ? "无匹配应用" : "No matching apps"}</span>}
+    </div>
+  );
+}

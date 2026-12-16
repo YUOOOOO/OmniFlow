@@ -1,3 +1,5 @@
+import { AppWindow } from "./AppWindow";
+import { appEnabled } from "./appViews";
 import { WorkspaceSearch } from "./Navigation";
 import { alignDrag, type Guides } from "./smartGuides";
 import { minZoom, maxZoom, parseZoom } from "./zoom";
@@ -94,6 +96,15 @@ import "@xyflow/react/dist/style.css";
 import "./canvas.css";
 import { CanvasToolbar } from "./CanvasToolbar";
 
+import { AppPicker } from "./Applications";
+import {
+  applicationFor,
+  applications,
+  createInstance,
+  type AppInstance,
+  type Application,
+  legacyNodeKind,
+} from "@omniflow/core";
 import { usePreferences } from "./preferences";
 
 import { BackgroundMenu } from "./BackgroundMenu";
@@ -122,8 +133,10 @@ type SizePreview = {
   height: number;
   position: Point;
 };
-type Note = Node<
+type CanvasNode = Node<
   {
+    app?: AppInstance;
+    locked: boolean;
     group?: Group;
     drop?: boolean;
     text: string;
@@ -133,6 +146,7 @@ type Note = Node<
     preview: (value?: SizePreview) => void;
     resize: (value?: SizePreview) => void;
     resizing: boolean;
+    exitResize: () => void;
     editing: boolean;
     edit: () => void;
     commit: (text: string, finished: boolean) => void;
@@ -140,7 +154,10 @@ type Note = Node<
   "note"
 >;
 
-function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
+function SizeControls({
+  id,
+  data,
+}: Pick<NodeProps<CanvasNode>, "id" | "data">) {
   const { zh } = usePreferences();
   const { zoom } = useViewport();
   const start = useRef<{
@@ -161,17 +178,23 @@ function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
   function update(event: PointerEvent<HTMLButtonElement>, finish: boolean) {
     const origin = start.current;
     if (!origin || event.pointerId !== origin.pointer) return;
+    const definition = applicationFor(data.app);
+    const minimum = definition?.window ? definition.minimumSize : undefined;
     const width = Math.min(
       16384,
       Math.max(
-        data.group?.kind === "container" ? containerMinimum.width : 180,
+        data.group?.kind === "container"
+          ? containerMinimum.width
+          : (minimum?.width ?? 180),
         Math.round(origin.width + (event.clientX - origin.x) / origin.zoom),
       ),
     );
     const height = Math.min(
       16384,
       Math.max(
-        data.group?.kind === "container" ? containerMinimum.height : 110,
+        data.group?.kind === "container"
+          ? containerMinimum.height
+          : (minimum?.height ?? 110),
         Math.round(origin.height + (event.clientY - origin.y) / origin.zoom),
       ),
     );
@@ -221,9 +244,51 @@ function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
     />
   );
 }
-function NoteView({ data, id, selected }: NodeProps<Note>) {
+function AppNode({ data, id, selected }: NodeProps<CanvasNode>) {
   const labels = useLabels();
-  const { zh } = usePreferences();
+  const { zh, preferences } = usePreferences();
+  const app = applicationFor(data.app);
+  if (!app || !appEnabled(app, preferences))
+    return (
+      <div className="note" style={{ width: data.width, height: data.height }}>
+        <b>
+          {app
+            ? zh
+              ? app.zh + "已停用"
+              : app.en + " disabled"
+            : zh
+              ? "应用不可用"
+              : "App unavailable"}
+        </b>
+        <small>
+          {app
+            ? zh
+              ? "在应用中心重新启用"
+              : "Enable in App Center"
+            : data.app?.type}
+        </small>
+      </div>
+    );
+  if (app.window && data.app)
+    return (
+      <AppWindow
+        key={app.id}
+        app={app}
+        instance={data.app}
+        id={id}
+        text={data.text}
+        commit={data.commit}
+        locked={data.locked}
+        exitResize={data.exitResize}
+        width={data.width}
+        height={data.height}
+        resizeHandle={
+          selected && data.resizing && !data.locked ? (
+            <SizeControls id={id} data={data} />
+          ) : null
+        }
+      />
+    );
   if (data.group)
     return (
       <div
@@ -304,7 +369,7 @@ function NoteView({ data, id, selected }: NodeProps<Note>) {
     </div>
   );
 }
-const nodeTypes = { note: NoteView };
+const nodeTypes = { note: AppNode };
 
 function ZoomPanel() {
   const labels = useLabels();
@@ -390,8 +455,14 @@ function ZoomPanel() {
   );
 }
 
+function canvasSize() {
+  return {
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight - 34,
+  };
+}
 function CanvasView({ editor, session }: Props) {
-  const flow = useReactFlow<Note>();
+  const flow = useReactFlow<CanvasNode>();
   const { preferences, zh } = usePreferences();
   const { history, background: pattern } = session.document;
   const { dispatch, setPattern } = editor;
@@ -403,9 +474,9 @@ function CanvasView({ editor, session }: Props) {
       () => window.localStorage,
     ),
   );
-  const [initial] = useState(() => memory.viewport(window));
+  const [initial] = useState(() => memory.viewport(canvasSize()));
   useLayoutEffect(() => {
-    const resize = () => void flow.setViewport(memory.viewport(window));
+    const resize = () => void flow.setViewport(memory.viewport(canvasSize()));
     window.addEventListener("resize", resize);
     window.addEventListener("beforeunload", memory.flush);
     return () => {
@@ -416,17 +487,40 @@ function CanvasView({ editor, session }: Props) {
   }, [memory, flow.setViewport]);
 
   const [menu, setMenu] = useState<{ point: Point; nodeId?: string }>();
+  useLayoutEffect(() => {
+    const dispose = applications
+      .filter((app) => app.window)
+      .map((app) =>
+        commands.register({
+          id: app.shortcut.id,
+          name: { zh: app.shortcut.zh, en: app.shortcut.en },
+          category: "plugins",
+          defaults: [app.shortcut.key],
+          run: () =>
+            addInstance(
+              { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+              app,
+            ),
+        }),
+      );
+    return () => dispose.forEach((remove) => remove());
+  }, [preferences, flow, dispatch]);
   const panned = useRef(false);
-  function addText(point: Point) {
+  const [picker, setPicker] = useState<Point>();
+  function addInstance(point: Point, app: Application = applications[0]) {
+    setPicker(undefined);
+    if (!appEnabled(app, preferences)) return;
     const id = crypto.randomUUID();
     const position = flow.screenToFlowPosition(point);
-    dispatch({ type: "add", node: { id, position, text: "" } });
+    dispatch({ type: "add", node: createInstance(app, id, position) });
     setSelected(new Set([id]));
-    setEditing(id);
+    setEditing(app.window ? undefined : id);
     setTool("select");
   }
 
-  const [measured, setMeasured] = useState(new Map<string, Note["measured"]>());
+  const [measured, setMeasured] = useState(
+    new Map<string, CanvasNode["measured"]>(),
+  );
   // ResizeObserver replaces this map. Keep the first sample through the release batch.
   const [preview, setPreview] = useState<{
     measured: typeof measured;
@@ -627,56 +721,63 @@ function CanvasView({ editor, session }: Props) {
       .map((n) => n.id),
   );
   const { hidden, locked } = layerState(displayed);
-  const notes: Note[] = layerOrder(displayed)
+  const notes: CanvasNode[] = layerOrder(displayed)
     .filter((n) => !hidden.has(n.id))
     .filter((n) => !n.groupId || !collapsed.has(n.groupId))
-    .map(({ id, text, position, width, height, group, groupId }, index) => ({
-      zIndex: index,
-      draggable: locked.has(id) ? false : undefined,
-      id,
-      type: "note",
-      selected: selected.has(id),
-      className:
-        groupId && selectedContainers.has(groupId)
-          ? "in-selected-container"
-          : undefined,
-      measured: (preview?.measured ?? measured).get(id),
-      position,
-      data: {
-        group:
-          group?.collapsed && id === revealed
-            ? { ...group, collapsed: false }
-            : group,
-        drop: dropTargets.has(id),
-        text,
+    .map((node, index) => {
+      const { id, text, position, width, height, group, groupId } = node;
+      return {
+        zIndex: index,
+        draggable: locked.has(id) ? false : undefined,
+        id,
+        type: "note",
+        selected: selected.has(id),
+        className:
+          groupId && selectedContainers.has(groupId)
+            ? "in-selected-container"
+            : undefined,
+        measured: (preview?.measured ?? measured).get(id),
         position,
-        width,
-        height,
-        preview: (value) => {
-          setBaseline((previous) =>
-            value ? (previous ?? measured) : undefined,
-          );
-          setSize(value);
+        data: {
+          app: node.app,
+          locked: locked.has(id),
+          group:
+            group?.collapsed && id === revealed
+              ? { ...group, collapsed: false }
+              : group,
+          drop: dropTargets.has(id),
+          text,
+          position,
+          width,
+          height,
+          preview: (value) => {
+            setBaseline((previous) =>
+              value ? (previous ?? measured) : undefined,
+            );
+            setSize(value);
+          },
+          resize: (value) =>
+            dispatch({
+              type: "resize",
+              id,
+              measured: baseline ?? measured,
+              ...value,
+            }),
+          resizing: resizing === id,
+          exitResize,
+          editing: !locked.has(id) && editing === id && measured.has(id),
+          edit: () => {
+            if (!locked.has(id)) setEditing(id);
+          },
+          commit: (text, finished) => {
+            if (legacyNodeKind(node) === "group")
+              dispatch({ type: "edit", id, text });
+            else editor.edit(id, text, finished);
+            if (finished) setEditing(undefined);
+          },
         },
-        resize: (value) =>
-          dispatch({
-            type: "resize",
-            id,
-            measured: baseline ?? measured,
-            ...value,
-          }),
-        resizing: resizing === id,
-        editing: !locked.has(id) && editing === id && measured.has(id),
-        edit: () => {
-          if (!locked.has(id)) setEditing(id);
-        },
-        commit: (text, finished) => {
-          if (group) dispatch({ type: "edit", id, text });
-          else editor.edit(id, text, finished);
-          if (finished) setEditing(undefined);
-        },
-      },
-    }));
+      };
+    });
   const snapshotDialog = useRef<HTMLDialogElement>(null);
   const [snapshots, setSnapshots] = useState<
     { id: string; time: number; count: number }[] | null
@@ -831,7 +932,7 @@ function CanvasView({ editor, session }: Props) {
   }
   return (
     <>
-      <ReactFlow<Note>
+      <ReactFlow<CanvasNode>
         snapToGrid={false}
         snapGrid={[22, 22]}
         paneDragThreshold={3}
@@ -894,7 +995,7 @@ function CanvasView({ editor, session }: Props) {
         nodeTypes={nodeTypes}
         nodeOrigin={[0.5, 0.5]}
         defaultViewport={initial}
-        onViewportChange={(viewport) => memory.move(viewport, window)}
+        onViewportChange={(viewport) => memory.move(viewport, canvasSize())}
         onNodesChange={(changes) => {
           const positions = new Map<string, Point>();
           let moving = false;
@@ -973,9 +1074,17 @@ function CanvasView({ editor, session }: Props) {
             }
           }
         }}
+        onDoubleClickCapture={(event) => {
+          if (
+            tool === "select" &&
+            event.target instanceof Element &&
+            event.target.classList.contains("react-flow__pane")
+          )
+            setPicker({ x: event.clientX, y: event.clientY });
+        }}
         onPaneClick={(event) => {
           if (tool !== "text" || event.button !== 0) return;
-          addText({ x: event.clientX, y: event.clientY });
+          addInstance({ x: event.clientX, y: event.clientY });
         }}
         nodeDragThreshold={0}
         selectionOnDrag={tool === "select"}
@@ -992,7 +1101,7 @@ function CanvasView({ editor, session }: Props) {
         maxZoom={maxZoom}
         deleteKeyCode={null}
         nodesConnectable={false}
-        attributionPosition="bottom-left"
+        proOptions={{ hideAttribution: true }}
       >
         {pattern !== "solid" && (
           <Background
@@ -1007,14 +1116,14 @@ function CanvasView({ editor, session }: Props) {
           />
         )}
         {preview && <GuideOverlay guides={preview.guides} lines={lines} />}
-        <MiniMap<Note>
+        <MiniMap<CanvasNode>
           pannable
           ariaLabel={zh ? "画布小地图" : "Canvas minimap"}
           style={{
             width: 174,
             height: 110,
-            bottom: 76,
-            right: 0,
+            bottom: "calc(var(--dock-inset) + 54px)",
+            right: "var(--dock-inset)",
             margin: 0,
             borderRadius: 12,
             overflow: "hidden",
@@ -1090,10 +1199,19 @@ function CanvasView({ editor, session }: Props) {
         select={setSelected}
         reveal={setRevealed}
       />
+      {picker && (
+        <AppPicker
+          point={picker}
+          choose={(app) => addInstance(picker, app)}
+          close={() => setPicker(undefined)}
+        />
+      )}
       {menu && (
         <BackgroundMenu
           options={options}
-          frame={!!group || protectedNode || picked.length > 1}
+          frame={
+            !!target?.data.app || !!group || protectedNode || picked.length > 1
+          }
           collapsed={protectedNode || picked.length > 1 || group?.collapsed}
           canPaste={hasClipboard()}
           onEditAction={(action, point) => {
@@ -1118,7 +1236,7 @@ function CanvasView({ editor, session }: Props) {
             }
           }
           primary={() =>
-            menu.nodeId ? setEditing(menu.nodeId) : addText(menu.point)
+            menu.nodeId ? setEditing(menu.nodeId) : setPicker(menu.point)
           }
           selectAll={() => setSelected(new Set(notes.map((note) => note.id)))}
           reset={() => commands.execute("reset")}

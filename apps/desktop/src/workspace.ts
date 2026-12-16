@@ -4,6 +4,13 @@ export const patterns = ["dots", "grid", "solid"] as const;
 export type Pattern = (typeof patterns)[number];
 export type Defaults = { zh: boolean; background: Pattern };
 export type Navigation =
+  | {
+      type: "renameCanvas";
+      workspaceId: string;
+      id: string;
+      previous: string;
+      name: string;
+    }
   | ({ type: "start" | "create" | "newCanvas" } & Defaults)
   | { type: "recover"; id: string; zh: boolean }
   | { type: "open" }

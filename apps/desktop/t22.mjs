@@ -55,7 +55,8 @@ for (const lang of ["en-US", "zh-CN"]) {
     );
     await blank();
     await page.locator(".background-menu").waitFor();
-    await menu.getByText(zh ? "添加文本" : "Add text").click();
+    await menu.getByText(zh ? "添加节点" : "Add node").click();
+    await page.locator(".app-picker button").first().click();
     const input = page.locator("textarea");
     await input.fill("T22");
     await input.click(right);

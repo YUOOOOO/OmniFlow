@@ -40,8 +40,9 @@ for (const dpr of [1, 1.25])
       await mouse.click(160, 140, { button: "right" });
       await page
         .locator(".context-menu")
-        .getByText(zh ? "添加文本" : "Add text")
+        .getByText(zh ? "添加节点" : "Add node")
         .click();
+      await page.locator(".app-picker button").first().click();
       const input = page.locator("textarea");
       await input.fill("T23");
       await input.press("Escape");

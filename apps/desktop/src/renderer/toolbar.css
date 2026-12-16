@@ -2,6 +2,20 @@
   --active-tool: color-mix(in srgb, var(--focus) 11%, var(--card));
   --floating-shadow: 0 8px 26px #26304412, 0 2px 5px #2630440a;
 }
+.react-flow {
+  --dock-inset: 22px;
+}
+.react-flow .canvas-switcher.bottom.left {
+  margin-left: var(--dock-inset);
+  max-width: calc(100vw - 198px);
+  z-index: 7;
+}
+.react-flow .zoom-panel.bottom.right {
+  box-sizing: border-box;
+  width: 174px;
+  justify-content: space-between;
+  margin: var(--dock-inset);
+}
 .react-flow .canvas-toolbar.bottom.center {
   transform: translateX(-50%);
   width: max-content;
@@ -64,22 +78,23 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.canvas-toolbar .canvas-name {
-  box-sizing: border-box;
-  flex: 0 1 auto;
-  width: auto;
-  max-width: 116px;
-  padding: 0 6px;
-  color: var(--ink);
-  font-weight: 600;
-  cursor: text;
+.canvas-switcher .tool-anchor {
+  min-width: 0;
 }
-.canvas-toolbar input.canvas-name {
-  width: 116px;
-  background: var(--surface);
-  border: none;
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+.canvas-switcher .canvas-trigger {
+  display: flex;
+  align-items: center;
+  width: auto;
+  max-width: 100%;
+  gap: 8px;
+  padding: 0 8px;
+}
+.canvas-trigger svg {
+  flex: none;
+}
+.canvas-trigger .canvas-name {
+  max-width: 116px;
+  font-weight: 600;
 }
 .tool-anchor {
   position: relative;
@@ -133,6 +148,26 @@
   border-radius: 8px;
   margin-bottom: 4px;
 }
+.canvas-entry {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.workspace-popup .canvas-entry > button:first-child {
+  min-width: 0;
+  flex: 1;
+}
+.workspace-popup .rename-action {
+  width: 32px;
+  justify-content: center;
+  padding: 0;
+}
+.workspace-popup .rename-action svg:last-child {
+  margin: 0;
+}
+.workspace-popup .canvas-rename {
+  margin: 0;
+}
 .workspace-popup .workspace-actions {
   display: flex;
   border-top: 1px solid var(--dot);
@@ -146,7 +181,9 @@
   padding: 0 4px;
 }
 .workspace-view {
-  height: 100%;
+  position: absolute;
+  inset: 34px 0 0;
+  overflow: hidden;
 }
 .workspace-alert {
   position: fixed;
@@ -213,12 +250,18 @@
   background-position: center;
   background-size: 5px 5px;
 }
-@media (max-width: 820px) {
-  .react-flow .canvas-toolbar {
-    --toolbar-bottom: 56px;
+@media (max-width: 680px) {
+  .react-flow {
+    --dock-inset: 8px;
   }
-  .react-flow .zoom-panel.bottom.right {
-    margin: 8px;
+  .react-flow .canvas-toolbar.bottom.center {
+    --toolbar-bottom: 62px;
+  }
+  .react-flow .canvas-switcher.bottom.left {
+    --toolbar-bottom: 16px;
+  }
+  .react-flow .react-flow__minimap.bottom.right {
+    transform: translateY(-58px);
   }
 }
 @media (max-width: 450px) {

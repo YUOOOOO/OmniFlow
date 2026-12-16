@@ -18,7 +18,6 @@ function useLabels() {
     ? {
         toolbar: "画布工具栏",
         workspace: "工作区",
-        rename: "重命名画布",
         select: "选择",
         hand: "抓手",
         text: "文本",
@@ -29,7 +28,6 @@ function useLabels() {
     : {
         toolbar: "Canvas tools",
         workspace: "Workspace",
-        rename: "Rename canvas",
         select: "Select",
         hand: "Hand",
         text: "Text",
@@ -85,61 +83,6 @@ function ToolButton({
   );
 }
 
-function CanvasName({
-  name,
-  rename,
-}: {
-  name: string;
-  rename: (name: string) => void;
-}) {
-  const labels = useLabels();
-  const [editing, setEditing] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  return editing ? (
-    <input
-      autoFocus
-      className="canvas-name"
-      maxLength={256}
-      aria-label={labels.rename}
-      defaultValue={name}
-      onFocus={(event) => event.currentTarget.select()}
-      onBlur={(event) => {
-        rename(event.currentTarget.value);
-        setEditing(false);
-      }}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.nativeEvent.isComposing) return;
-        if (event.key === "Escape" || event.key === "Enter") {
-          event.preventDefault();
-          if (event.key === "Escape") event.currentTarget.value = name;
-          event.currentTarget.blur();
-          requestAnimationFrame(() => button.current?.focus());
-        }
-      }}
-    />
-  ) : (
-    <button
-      ref={button}
-      className="canvas-name"
-      title={name}
-      aria-label={`${labels.rename}: ${name}`}
-      onDoubleClick={() => setEditing(true)}
-      onClick={(event) => {
-        if (event.detail === 0) setEditing(true);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "F2" && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          setEditing(true);
-        }
-      }}
-    >
-      {name}
-    </button>
-  );
-}
-
 type NavigationProps = {
   session: Session;
   navigate: (request: Navigation) => void;
@@ -149,9 +92,16 @@ function WorkspaceMenu({
   navigate,
   close,
   currentName,
-}: NavigationProps & { close: () => void; currentName: string }) {
+  rename,
+}: NavigationProps & {
+  rename: (name: string) => void;
+  close: () => void;
+  currentName: string;
+}) {
   const { zh, preferences } = usePreferences();
   const flow = useReactFlow();
+  const [editing, setEditing] = useState<string>();
+  const renameLabel = zh ? "重命名画布" : "Rename canvas";
   const [query, setQuery] = useState("");
   const { workspaceId, canvasId } = session.document;
   const defaults = { zh, background: preferences.background };
@@ -192,21 +142,81 @@ function WorkspaceMenu({
         onChange={(event) => setQuery(event.target.value)}
       />
       {list.map(({ id, name }) => (
-        <button
-          key={id}
-          aria-current={id === canvasId ? "page" : undefined}
-          title={name}
-          onClick={() => {
-            if (id === canvasId) {
-              close();
-              void flow.fitView({ minZoom: 1, maxZoom: 1 });
-            } else go({ type: "canvas", id });
-          }}
-        >
-          <Icon name="workspace" />
-          <span>{name}</span>
-          {id === canvasId && <Icon name="check" />}
-        </button>
+        <div className="canvas-entry" key={id}>
+          {editing === id ? (
+            <input
+              autoFocus
+              className="canvas-rename"
+              aria-label={renameLabel}
+              defaultValue={name}
+              maxLength={256}
+              onFocus={(e) => e.currentTarget.select()}
+              onKeyDown={(e) => {
+                e.stopPropagation();
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  e.currentTarget.blur();
+                }
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.currentTarget.value = name;
+                  setEditing(undefined);
+                }
+              }}
+              onBlur={(e) => {
+                const next = e.currentTarget.value.trim();
+                setEditing(undefined);
+                if (!next || next === name) return;
+                if (id === canvasId) rename(next);
+                else
+                  navigate({
+                    type: "renameCanvas",
+                    id,
+                    workspaceId,
+                    previous: name,
+                    name: next,
+                  });
+              }}
+            />
+          ) : (
+            <>
+              <button
+                aria-current={id === canvasId ? "page" : undefined}
+                title={name}
+                onClick={() => {
+                  if (id === canvasId) {
+                    close();
+                    void flow.fitView({ minZoom: 1, maxZoom: 1 });
+                  } else go({ type: "canvas", id });
+                }}
+              >
+                <Icon name="workspace" />
+                <span>{name}</span>
+                {id === canvasId && <Icon name="check" />}
+              </button>
+              <button
+                className="rename-action"
+                title={renameLabel}
+                aria-label={renameLabel + " · " + name}
+                onClick={() => setEditing(id)}
+              >
+                <svg
+                  width="16"
+                  height="16"
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4" />
+                </svg>
+              </button>
+            </>
+          )}
+        </div>
       ))}
       {!list.length && (
         <strong>{zh ? "没有匹配的画布" : "No matching canvases"}</strong>
@@ -267,6 +277,11 @@ export function CanvasToolbar({
       trigger?.focus({ preventScroll: true });
     }
     function escape(event: KeyboardEvent) {
+      if (
+        event.target instanceof Element &&
+        event.target.matches(".canvas-rename")
+      )
+        return;
       if (event.key !== "Escape" || event.isComposing) return;
       event.preventDefault();
       event.stopPropagation();
@@ -291,104 +306,115 @@ export function CanvasToolbar({
     };
   }, [workspaceOpen]);
   return (
-    <Panel
-      position="bottom-center"
-      className="canvas-toolbar"
-      role="group"
-      aria-label={labels.toolbar}
-    >
-      <div
-        className="tool-anchor"
-        onPointerEnter={(event) => {
-          cancelTimer();
-          if (
-            !popup &&
-            !dragging &&
-            !event.buttons &&
-            event.pointerType === "mouse"
-          )
-            timer.current = window.setTimeout(() => setPopup("hover"), 250);
-        }}
-        onPointerLeave={() => {
-          cancelTimer();
-          if (popup === "hover")
-            timer.current = window.setTimeout(() => setPopup(null), 160);
-        }}
+    <>
+      <Panel
+        position="bottom-left"
+        className="canvas-toolbar canvas-switcher"
+        role="group"
+        aria-label={labels.workspace}
       >
-        <ToolButton
-          icon="workspace"
-          ref={workspace}
-          aria-expanded={workspaceOpen}
-          aria-controls={workspaceOpen ? "workspace" : undefined}
-          onClick={() => {
+        <div
+          className="tool-anchor"
+          onPointerEnter={(event) => {
             cancelTimer();
-            setPopup(popup === "pinned" ? null : "pinned");
+            if (
+              !popup &&
+              !dragging &&
+              !event.buttons &&
+              event.pointerType === "mouse"
+            )
+              timer.current = window.setTimeout(() => setPopup("hover"), 250);
           }}
-        />
-        {workspaceOpen && (
-          <div
-            id="workspace"
-            role="group"
-            aria-label={labels.workspace}
-            className="tool-popup workspace-popup"
-            onFocus={() => {
+          onPointerLeave={() => {
+            cancelTimer();
+            if (popup === "hover")
+              timer.current = window.setTimeout(() => setPopup(null), 160);
+          }}
+        >
+          <button
+            type="button"
+            className="canvas-trigger"
+            title={current.name}
+            aria-label={labels.workspace + " · " + current.name}
+            ref={workspace}
+            aria-expanded={workspaceOpen}
+            aria-controls={workspaceOpen ? "workspace" : undefined}
+            onClick={() => {
               cancelTimer();
-              setPopup("pinned");
+              setPopup(popup === "pinned" ? null : "pinned");
             }}
           >
-            <WorkspaceMenu
-              session={session}
-              navigate={navigate}
-              currentName={current.name}
-              close={() => {
-                setPopup(null);
-                workspace.current?.focus();
+            <Icon name="workspace" />
+            <span className="canvas-name">{current.name}</span>
+          </button>
+          {workspaceOpen && (
+            <div
+              id="workspace"
+              role="group"
+              aria-label={labels.workspace}
+              className="tool-popup workspace-popup"
+              onFocus={() => {
+                cancelTimer();
+                setPopup("pinned");
               }}
-            />
-          </div>
-        )}
-      </div>
-      <CanvasName
-        name={current.name}
-        rename={(name) => dispatch({ type: "rename", name })}
-      />
-      <i />
-      {(["select", "hand", "text"] as const).map((value) => (
+            >
+              <WorkspaceMenu
+                session={session}
+                navigate={navigate}
+                currentName={current.name}
+                rename={(name) => dispatch({ type: "rename", name })}
+                close={() => {
+                  setPopup(null);
+                  workspace.current?.focus();
+                }}
+              />
+            </div>
+          )}
+        </div>
+      </Panel>
+      <Panel
+        position="bottom-center"
+        className="canvas-toolbar"
+        role="group"
+        aria-label={labels.toolbar}
+      >
+        {(["select", "hand", "text"] as const).map((value) => (
+          <ToolButton
+            key={value}
+            icon={value}
+            aria-pressed={tool === value}
+            onClick={() => commands.execute(value)}
+          />
+        ))}
+        <i />
         <ToolButton
-          key={value}
-          icon={value}
-          aria-pressed={tool === value}
-          onClick={() => commands.execute(value)}
+          icon="undo"
+          disabled={dragging || !past.length}
+          onClick={() => commands.execute("undo")}
         />
-      ))}
-      <i />
-      <ToolButton
-        icon="undo"
-        disabled={dragging || !past.length}
-        onClick={() => commands.execute("undo")}
-      />
-      <ToolButton
-        icon="redo"
-        disabled={dragging || !future.length}
-        onClick={() => commands.execute("redo")}
-      />
-      <i />
-      <ToolButton
-        icon="settings"
-        ref={settings}
-        aria-haspopup="dialog"
-        onClick={() => commands.execute("settings")}
-      />
-      {(popup === "settings" || popup === "shortcuts") && (
-        <Settings
-          shortcuts={popup === "shortcuts"}
-          onClose={() => {
-            setPopup(null);
-            if (document.activeElement === document.body)
-              settings.current?.focus();
-          }}
+        <ToolButton
+          icon="redo"
+          disabled={dragging || !future.length}
+          onClick={() => commands.execute("redo")}
         />
-      )}
-    </Panel>
+        <i />
+        <ToolButton
+          icon="settings"
+          ref={settings}
+          aria-haspopup="dialog"
+          onClick={() => commands.execute("settings")}
+        />
+        {(popup === "settings" || popup === "shortcuts") && (
+          <Settings
+            shortcuts={popup === "shortcuts"}
+            onClose={() => {
+              setPopup(null);
+              if (document.activeElement === document.body)
+                settings.current?.focus();
+            }}
+          />
+        )}
+      </Panel>
+    </>
   );
 }

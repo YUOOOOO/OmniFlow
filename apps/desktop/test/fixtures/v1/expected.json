@@ -1,0 +1,377 @@
+{
+  "workspaceId": "02582a1f-70ca-4691-92e7-5de93c6e9918",
+  "canvasId": "8b407f77-ca84-4eab-91fb-e08466812bd3",
+  "revision": 2,
+  "background": "dots",
+  "history": {
+    "current": {
+      "id": "8b407f77-ca84-4eab-91fb-e08466812bd3",
+      "name": "未命名画布",
+      "nodes": [
+        {
+          "id": "sample",
+          "position": {
+            "x": -180,
+            "y": 20
+          },
+          "text": "旧文档",
+          "width": 220,
+          "height": 120
+        },
+        {
+          "id": "ordinary",
+          "text": "组0",
+          "position": {
+            "x": 500,
+            "y": 0
+          },
+          "width": 500,
+          "height": 300,
+          "group": {
+            "kind": "ordinary",
+            "collapsed": false,
+            "border": "dashed",
+            "background": "tinted"
+          }
+        },
+        {
+          "id": "child0",
+          "text": "成员0",
+          "position": {
+            "x": 500,
+            "y": 0
+          },
+          "groupId": "ordinary",
+          "hidden": false,
+          "locked": true
+        },
+        {
+          "id": "container",
+          "text": "组1",
+          "position": {
+            "x": 500,
+            "y": 500
+          },
+          "width": 500,
+          "height": 300,
+          "group": {
+            "kind": "container",
+            "collapsed": true,
+            "border": "dashed",
+            "background": "tinted",
+            "layout": "grid"
+          }
+        },
+        {
+          "id": "child1",
+          "text": "成员1",
+          "position": {
+            "x": 500,
+            "y": 500
+          },
+          "groupId": "container",
+          "hidden": true,
+          "locked": false
+        }
+      ]
+    },
+    "past": [
+      {
+        "id": "8b407f77-ca84-4eab-91fb-e08466812bd3",
+        "name": "未命名画布",
+        "nodes": [
+          {
+            "id": "sample",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "text": "从一个想法开始"
+          }
+        ]
+      },
+      {
+        "id": "8b407f77-ca84-4eab-91fb-e08466812bd3",
+        "name": "未命名画布",
+        "nodes": [
+          {
+            "id": "sample",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "text": "从一个想法开始"
+          },
+          {
+            "id": "ordinary",
+            "text": "组0",
+            "position": {
+              "x": 500,
+              "y": 0
+            },
+            "width": 500,
+            "height": 300,
+            "group": {
+              "kind": "ordinary",
+              "collapsed": false,
+              "border": "dashed",
+              "background": "tinted"
+            }
+          },
+          {
+            "id": "child0",
+            "text": "成员0",
+            "position": {
+              "x": 500,
+              "y": 0
+            },
+            "groupId": "ordinary",
+            "hidden": false,
+            "locked": true
+          },
+          {
+            "id": "container",
+            "text": "组1",
+            "position": {
+              "x": 500,
+              "y": 500
+            },
+            "width": 500,
+            "height": 300,
+            "group": {
+              "kind": "container",
+              "collapsed": true,
+              "border": "dashed",
+              "background": "tinted",
+              "layout": "grid"
+            }
+          },
+          {
+            "id": "child1",
+            "text": "成员1",
+            "position": {
+              "x": 500,
+              "y": 500
+            },
+            "groupId": "container",
+            "hidden": true,
+            "locked": false
+          }
+        ]
+      },
+      {
+        "id": "8b407f77-ca84-4eab-91fb-e08466812bd3",
+        "name": "未命名画布",
+        "nodes": [
+          {
+            "id": "sample",
+            "position": {
+              "x": -180,
+              "y": 20
+            },
+            "text": "从一个想法开始"
+          },
+          {
+            "id": "ordinary",
+            "text": "组0",
+            "position": {
+              "x": 500,
+              "y": 0
+            },
+            "width": 500,
+            "height": 300,
+            "group": {
+              "kind": "ordinary",
+              "collapsed": false,
+              "border": "dashed",
+              "background": "tinted"
+            }
+          },
+          {
+            "id": "child0",
+            "text": "成员0",
+            "position": {
+              "x": 500,
+              "y": 0
+            },
+            "groupId": "ordinary",
+            "hidden": false,
+            "locked": true
+          },
+          {
+            "id": "container",
+            "text": "组1",
+            "position": {
+              "x": 500,
+              "y": 500
+            },
+            "width": 500,
+            "height": 300,
+            "group": {
+              "kind": "container",
+              "collapsed": true,
+              "border": "dashed",
+              "background": "tinted",
+              "layout": "grid"
+            }
+          },
+          {
+            "id": "child1",
+            "text": "成员1",
+            "position": {
+              "x": 500,
+              "y": 500
+            },
+            "groupId": "container",
+            "hidden": true,
+            "locked": false
+          }
+        ]
+      },
+      {
+        "id": "8b407f77-ca84-4eab-91fb-e08466812bd3",
+        "name": "未命名画布",
+        "nodes": [
+          {
+            "id": "sample",
+            "position": {
+              "x": -180,
+              "y": 20
+            },
+            "text": "从一个想法开始",
+            "width": 220,
+            "height": 120
+          },
+          {
+            "id": "ordinary",
+            "text": "组0",
+            "position": {
+              "x": 500,
+              "y": 0
+            },
+            "width": 500,
+            "height": 300,
+            "group": {
+              "kind": "ordinary",
+              "collapsed": false,
+              "border": "dashed",
+              "background": "tinted"
+            }
+          },
+          {
+            "id": "child0",
+            "text": "成员0",
+            "position": {
+              "x": 500,
+              "y": 0
+            },
+            "groupId": "ordinary",
+            "hidden": false,
+            "locked": true
+          },
+          {
+            "id": "container",
+            "text": "组1",
+            "position": {
+              "x": 500,
+              "y": 500
+            },
+            "width": 500,
+            "height": 300,
+            "group": {
+              "kind": "container",
+              "collapsed": true,
+              "border": "dashed",
+              "background": "tinted",
+              "layout": "grid"
+            }
+          },
+          {
+            "id": "child1",
+            "text": "成员1",
+            "position": {
+              "x": 500,
+              "y": 500
+            },
+            "groupId": "container",
+            "hidden": true,
+            "locked": false
+          }
+        ]
+      }
+    ],
+    "future": [
+      {
+        "id": "8b407f77-ca84-4eab-91fb-e08466812bd3",
+        "name": "未命名画布",
+        "nodes": [
+          {
+            "id": "sample",
+            "position": {
+              "x": -180,
+              "y": 20
+            },
+            "text": "未来",
+            "width": 220,
+            "height": 120
+          },
+          {
+            "id": "ordinary",
+            "text": "组0",
+            "position": {
+              "x": 500,
+              "y": 0
+            },
+            "width": 500,
+            "height": 300,
+            "group": {
+              "kind": "ordinary",
+              "collapsed": false,
+              "border": "dashed",
+              "background": "tinted"
+            }
+          },
+          {
+            "id": "child0",
+            "text": "成员0",
+            "position": {
+              "x": 500,
+              "y": 0
+            },
+            "groupId": "ordinary",
+            "hidden": false,
+            "locked": true
+          },
+          {
+            "id": "container",
+            "text": "组1",
+            "position": {
+              "x": 500,
+              "y": 500
+            },
+            "width": 500,
+            "height": 300,
+            "group": {
+              "kind": "container",
+              "collapsed": true,
+              "border": "dashed",
+              "background": "tinted",
+              "layout": "grid"
+            }
+          },
+          {
+            "id": "child1",
+            "text": "成员1",
+            "position": {
+              "x": 500,
+              "y": 500
+            },
+            "groupId": "container",
+            "hidden": true,
+            "locked": false
+          }
+        ]
+      }
+    ]
+  }
+}

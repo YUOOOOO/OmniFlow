@@ -1,5 +1,87 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P11/P17 专注模式验收
+
+用户确认 88b2594 专注模式通过。同步进度表和本日志，日期分支合入 develop。沿用该提交的 75 项测试、双节点手势和原位内容验证。仅补记验收，触屏待测。
+
+## 2026-12-16 · Codex · P11/P17 专注窗口隔离
+
+2c2dbd4 专注标题拖动使节点偏移 110×70，遮罩滚轮缩放至 80%，原位无正文。AppWindow 和 canvas.css 在专注期间拦截原生手势并保留只读视图快照。首轮中键仍平移，补充原生事件隔离后 Edge 无头双节点验证位置、缩放、原位内容、编辑退出和继续拖动均通过。75 项、格式、lint、类型与构建通过。触屏及未来原生嵌入应用未验证。回退可撤销此次窗口变更。
+
+## 2026-12-16 · Codex · P11/P17 标题栏
+
+cef16d3 仍沿用字符按钮。AppWindow、appViews 和 canvas.css 调整为图标、应用名、首行标题和紧凑窗口控件。格式、lint、类型、75 项测试、构建通过。Edge 无头模拟工作区核对长标题截图、180px 宽度、右键调整及撤销、专注、最小化、重开与复制。待实机高分屏验收。可回退 cef16d3。
+
+## 2026-12-16 · Codex · P11/T35/P17
+
+基于 ad2fd75，核查 Cate bf56e4c 及 MIT。core 清单和桌面 appViews、AppWindow 接管窗口展示与按需加载，Canvas、Applications、commands、MarkdownNote 及样式同步。笔记以首行作为标题。格式、lint、类型、75 项测试和源码构建通过。Edge 无头模拟工作区验证双击创建、右键调整、撤销、专注与正文 Esc、最小化、同一编辑器保留、刷新、多实例与复制粘贴。未测原生输入法、真实第二种窗口应用与原生嵌入视图。下一步用第二种应用验收，回退 ad2fd75 可直接读原数据。
+
+## 2026-12-16 · Codex · P12/P11/P17 Markdown 笔记
+
+基于 e70bd83 核对 Cate bf56e4c，更新桌面依赖、锁文件、MIT 声明、MarkdownNote、Canvas 与样式。复用范围见 REUSE。编辑、分栏、预览共用节点 text。格式、静态检查、类型、75 项测试和 build 通过。Edge 无头模拟工作区验证加粗、标题、表格、任务列表、代码块、专注、刷新读回和右键调整尺寸。原生输入法及剪贴板待验，文件服务待接入。回退 e70bd83 可直接编辑 Markdown 源文。
+
+## 2026-12-16 · Codex · T21/T35 P04/P11/P17
+
+8947204 单击笔记标题显示手柄，违反 DESIGN 第 66 行。Canvas.tsx 复用右键调整模式，编辑、最小化及专注时清除模式。Edge 无头配模拟工作区验证单击 0、右键调整 1、Esc 或编辑后 0，启停刷新通过。75 项测试、格式、lint、类型、构建通过。未测原生高分屏，笔记仍为纯文本原型，需核对 Cate 仓库和许可。回退可撤销本次界面修改。
+
+## 2026-12-16 · Codex · T35 P10/P11 P17
+
+基于 a3423b3，core 注册输入与笔记，主进程 validation 校验 app，保留未知载荷。Applications、Settings、preferences、Canvas、BackgroundMenu 和样式支持启停、搜索、快捷创建和窗口，更新 T22–T24 菜单路径和 compat 测试。双击起初无法触发菜单，改用画布捕获事件。格式、lint、类型、75 项测试、源码构建通过。Edge 无头配模拟工作区桥验证右键、双击、快捷创建、专注、最小化、停用刷新再启用。原生输入法、缩放拖动及完整 Electron 回归待验，下一步补三级配置和 Markdown。回退先另存含 app 的数据，再恢复升级前独立副本。
+
+## 2026-12-16 · Codex · P16/P17 复测结果
+
+9dd5792 的 [运行 49733762030](https://github.com/YUOOOOO/OmniFlow/actions/runs/49733762030) 通过静态检查、测试、构建、旧版更新器模拟正式源清单解析、Windows 0.1.0 至 0.2.0 静默覆盖安装及 EXE 和 app.asar 哈希核对，Windows-x64 上传成功。正式渠道下载、差分和界面交互待验。回退使用首次写入前的独立备份副本。
+
+## 2026-12-16 · Codex · P16 T56/T57、P17 云端复测
+
+1c049e8 的运行 49732202035 第 17 步失败，公开页仅列退出码 1。现有旧版 EXE 的 ProductVersion 为 0.1.0.0，原断言会拒绝。windows.yml 拆开清单与安装检查，比较前三段并核对 EXE 与 app.asar 哈希。本地版本正反例、工作流格式及 compat 和 updates 三项通过。待云端覆盖安装复测，真实源差分仍待正式发布验证。回退可撤销本次工作流修改。
+
+## 2026-12-16 · Codex · P16 T56/T57、P17 T35 升级路径
+
+基于 d620b28，在 workspace-store 首写事务内生成独立 v1 备份，校验失败阻止写入，部分副本隔离。core 与 Canvas 按 group 区分旧文本。compat、fixtures/v1 和 updates 覆盖 cac9f8c 同源脱敏样本、重开、历史、快照、跨画布、备份故障与保存失败。桌面版本设为 0.2.0 供候选验证，windows.yml 与 check-update.mjs 在云端构建并验证，标签只建草稿。README、TESTING、CHANGELOG 和 PROGRESS 同步。格式检查适配换行、排除本机缓存和原始元数据，navigation.css 和 resize.test.ts 仅格式化。
+
+本地 format:check、lint、typecheck、74 项测试、build 和模拟更新清单解析通过。未本地打包。云端覆盖安装待推送验证，真实源差分与交互待正式环境，插件异常待接入。当前沿用 v1，无结构迁移。回退按 README 另存后恢复独立副本。
+
+## 2026-12-16 · Codex · 0.2 P17 兼容要求
+
+基于 540476d 同步 PRD、ARCHITECTURE、PLUGIN-SDK、ROADMAP、TESTING 和 PROGRESS。首批先做旧文本适配与失败恢复，每批必验。已检查五份文档的 P17 引用、本地链接及 0.1.0 标签指向。仅修改文档，应用测试和实际升级演练待开发时执行。回退可撤销本次文档提交。
+
+## 2026-12-16 · Codex · 0.2 P10–P16 规划
+
+基于 cac9f8c 更新 README、PRD、DESIGN、ARCHITECTURE、PLUGIN-SDK、ROADMAP、TESTING 和 PROGRESS。应用中心位于系统设置，应用实例在画布创建，协作以独立插件组织。检查本地链接与需求验收编号。纯文档变更，未运行应用测试或打包。DSH 接口、分发许可与 Cate 参考版本待核实，下一步按路线图首批评审。回退可撤销本次文档提交。
+
+## 2026-12-16 · Codex · 0.1.0 定版
+
+按用户要求将 33c08bb 合入 main。桌面 package.json、CHANGELOG、PROGRESS 同步 0.1.0，标签使用 0.1.0。类型及 Vitest 通过。下一步从标签生成 NSIS x64，核验版本、SHA512 和差分文件。未实测安装及跨版本升级，无签名证书。回退使用前版备份。
+
+## 2026-12-16 · Codex · P02/P03/P06 标题、更新及图标
+
+6ed9158 节点与标题重叠，Canvas、toolbar.css 隔离顶部 34px。main、preload、Settings、updates 接入安装版更新，workspace-ipc 保存完成再重启。package.json 与锁文件引入 MIT electron-updater 和 electron-builder，替代需维护安装器与差分协议。build/icon.ico 复用左上标志，应用及快捷方式共用图标。同步 PROGRESS、CHANGELOG、README。71 项、类型、构建、无头节点遮挡检查、NSIS 清单 SHA512、blockmap 存在性与打包图标副本校验通过。未签名、未发布、未实测安装和跨版本更新。回退 revert 本提交。
+
+## 2026-12-16 · Codex · P02/P03 图标焦点
+
+window.css 去除图标按钮浏览器轮廓，键盘焦点用主题底色。同步 PROGRESS、CHANGELOG。构建及无头模拟桥验证 Canvas 标识消失、入口聚焦无轮廓及悬停展开。待桌面复验，回退 revert 本提交。
+
+## 2026-12-16 · Codex · P03 画布标识
+
+c52eee5 左下角显示 React Flow 链接。Canvas.tsx 启用 hideAttribution。同步 PROGRESS、CHANGELOG。类型和构建通过，无头模拟工作区验证标识消失且悬停可打开列表。待桌面验收，回退 revert 本提交。
+
+## 2026-12-16 · Codex · P01/P02 列表改名
+
+ec6b8d7 上 CanvasToolbar、toolbar.css 增加每行铅笔入口。workspace、validation、workspace-store 增加 renameCanvas，复用保存事务和历史，原调用兼容。workspace.test.ts 覆盖跨画布改名、冲突、重开和撤销。类型、工作区专项、构建通过。同步 PROGRESS、CHANGELOG。未自动实测输入法，待人工确认。回退 revert 本提交。
+
+## 2026-12-16 · Codex · P02 画布入口
+
+e5cee11 图标和名称为独立按钮。CanvasToolbar 和 toolbar.css 合并悬停区并移除名称编辑。同步 PROGRESS、CHANGELOG。类型、构建和无头模拟桥图标及名称悬停、双击无编辑、切换通过。待桌面复验，回退 revert 本提交。
+
+## 2026-12-16 · Codex · P02/P03 格式复核
+
+21c04a4 首次格式命令路径合并，改用独立参数复跑四个底栏文件 Prettier 通过。同步 PROGRESS，沿用前次无头检查，待桌面验收。
+
+## 2026-12-16 · Codex · P02/P03 底栏
+
+cab71a8 小地图右距 0、缩放右距 22。CanvasToolbar 拆出画布面板，Canvas、toolbar.css、canvas.css 对齐右侧控件。类型、构建、无头模拟桥四宽度与悬停切换通过。同步 PROGRESS、CHANGELOG。未实测物理高分屏，待人工验收，回退 revert 本提交。
+
 ## 2026-12-16 · Codex · T32/T34 P06/P09 第一版框架验收完成
 
 用户确认 b4d06f3 的画布快照恢复、外观预设和分组菜单调整通过。合入 develop（e032f2d），补记 PROGRESS、DEVLOG，核对应用代码与验收版本一致。验收阶段已通过类型、Vitest、ESLint 和构建，含误删重启后恢复副本。未测安装包。快照与原画布共用数据库。回退按第一父提交撤销合并并保留快照表。后续优化另排。

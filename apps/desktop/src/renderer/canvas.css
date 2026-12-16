@@ -64,7 +64,7 @@
   cursor: pointer;
   border-radius: 8px;
 }
-h1::before {
+#root > h1::before {
   content: "";
   display: inline-block;
   width: 10px;
@@ -130,7 +130,6 @@ h1::before {
   display: flex;
   align-items: center;
   padding: 4px;
-  margin: 22px;
   border-radius: 12px;
 }
 .zoom-panel button {
@@ -227,4 +226,171 @@ h1::before {
 .group-frame input {
   color: var(--ink);
   background: var(--card);
+}
+
+.note.app-window {
+  box-sizing: border-box;
+  padding: 0;
+  color: var(--ink);
+}
+.app-backdrop-copy {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  overflow: hidden;
+}
+.app-frame:modal {
+  overscroll-behavior: contain;
+}
+.app-frame {
+  container-type: inline-size;
+}
+.app-titlebar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 38px;
+  padding: 0 6px 0 10px;
+  background: color-mix(in srgb, var(--muted) 7%, var(--card));
+  border-bottom: 1px solid var(--dot);
+  cursor: grab;
+  user-select: none;
+}
+.app-titlebar:active {
+  cursor: grabbing;
+}
+.app-frame:modal .app-titlebar {
+  cursor: default;
+}
+.selected .app-titlebar,
+.app-frame:modal .app-titlebar {
+  background: color-mix(in srgb, var(--focus) 9%, var(--card));
+}
+.app-titlebar .app-symbol {
+  display: grid;
+  place-items: center;
+  color: var(--focus);
+  margin-right: 3px;
+}
+.app-titlebar .app-label {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  margin-right: 5px;
+  padding-right: 10px;
+  border-right: 1px solid var(--dot);
+}
+.app-titlebar b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.app-titlebar button {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--muted);
+}
+.app-titlebar button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.app-frame:has(> .app-content[hidden]):not(:modal) .app-titlebar {
+  flex: 1;
+  border-bottom: 0;
+}
+@container (max-width:260px) {
+  .app-titlebar .app-label,
+  .app-titlebar small {
+    display: none;
+  }
+}
+.app-center button,
+.app-tools select,
+.app-search {
+  color: var(--ink);
+  background: var(--hover);
+  border: 1px solid transparent;
+  padding: 6px 10px;
+  border-radius: 8px;
+}
+.app-window button:hover,
+.app-center button:hover,
+.app-search:focus {
+  border-color: var(--focus);
+}
+.app-frame {
+  position: relative;
+  inset: auto;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: inherit;
+  color: inherit;
+  background: transparent;
+  overflow: hidden;
+}
+.app-frame[open],
+.app-content:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+.app-content {
+  min-height: 0;
+  flex: 1;
+}
+.app-frame:modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  background: var(--card);
+  border: 1px solid var(--dot);
+  width: min(90vw, 900px);
+  height: 80vh;
+  box-shadow: var(--shadow);
+}
+.app-frame:modal::backdrop {
+  background: color-mix(in srgb, var(--ink) 32%, transparent);
+}
+.app-tools {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.app-search {
+  min-width: 0;
+  flex: 1;
+  box-sizing: border-box;
+  width: 100%;
+  font: inherit;
+}
+.app-tools select option {
+  background: var(--card);
+}
+.app-center label {
+  font-size: 13px;
+}
+.app-center input {
+  accent-color: var(--focus);
+}
+.app-center button[aria-checked="true"] {
+  color: var(--focus);
+}
+.context-menu.app-picker {
+  width: min(244px, 100vw - 12px);
+}
+.app-picker .app-search {
+  margin-bottom: 6px;
 }
