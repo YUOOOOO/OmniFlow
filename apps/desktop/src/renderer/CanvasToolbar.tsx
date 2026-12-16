@@ -292,101 +292,111 @@ export function CanvasToolbar({
   }, [workspaceOpen]);
   return (
     <>
-    <Panel position="bottom-left" className="canvas-toolbar canvas-switcher" role="group" aria-label={labels.workspace}>
-      <div
-        className="tool-anchor"
-        onPointerEnter={(event) => {
-          cancelTimer();
-          if (
-            !popup &&
-            !dragging &&
-            !event.buttons &&
-            event.pointerType === "mouse"
-          )
-            timer.current = window.setTimeout(() => setPopup("hover"), 250);
-        }}
-        onPointerLeave={() => {
-          cancelTimer();
-          if (popup === "hover")
-            timer.current = window.setTimeout(() => setPopup(null), 160);
-        }}
+      <Panel
+        position="bottom-left"
+        className="canvas-toolbar canvas-switcher"
+        role="group"
+        aria-label={labels.workspace}
       >
-        <ToolButton
-          icon="workspace"
-          ref={workspace}
-          aria-expanded={workspaceOpen}
-          aria-controls={workspaceOpen ? "workspace" : undefined}
-          onClick={() => {
+        <div
+          className="tool-anchor"
+          onPointerEnter={(event) => {
             cancelTimer();
-            setPopup(popup === "pinned" ? null : "pinned");
+            if (
+              !popup &&
+              !dragging &&
+              !event.buttons &&
+              event.pointerType === "mouse"
+            )
+              timer.current = window.setTimeout(() => setPopup("hover"), 250);
           }}
-        />
-        {workspaceOpen && (
-          <div
-            id="workspace"
-            role="group"
-            aria-label={labels.workspace}
-            className="tool-popup workspace-popup"
-            onFocus={() => {
+          onPointerLeave={() => {
+            cancelTimer();
+            if (popup === "hover")
+              timer.current = window.setTimeout(() => setPopup(null), 160);
+          }}
+        >
+          <ToolButton
+            icon="workspace"
+            ref={workspace}
+            aria-expanded={workspaceOpen}
+            aria-controls={workspaceOpen ? "workspace" : undefined}
+            onClick={() => {
               cancelTimer();
-              setPopup("pinned");
+              setPopup(popup === "pinned" ? null : "pinned");
             }}
-          >
-            <WorkspaceMenu
-              session={session}
-              navigate={navigate}
-              currentName={current.name}
-              close={() => {
-                setPopup(null);
-                workspace.current?.focus();
+          />
+          {workspaceOpen && (
+            <div
+              id="workspace"
+              role="group"
+              aria-label={labels.workspace}
+              className="tool-popup workspace-popup"
+              onFocus={() => {
+                cancelTimer();
+                setPopup("pinned");
               }}
-            />
-          </div>
-        )}
-      </div>
-      <CanvasName
-        name={current.name}
-        rename={(name) => dispatch({ type: "rename", name })}
-      />
-    </Panel>
-    <Panel position="bottom-center" className="canvas-toolbar" role="group" aria-label={labels.toolbar}>
-      {(["select", "hand", "text"] as const).map((value) => (
+            >
+              <WorkspaceMenu
+                session={session}
+                navigate={navigate}
+                currentName={current.name}
+                close={() => {
+                  setPopup(null);
+                  workspace.current?.focus();
+                }}
+              />
+            </div>
+          )}
+        </div>
+        <CanvasName
+          name={current.name}
+          rename={(name) => dispatch({ type: "rename", name })}
+        />
+      </Panel>
+      <Panel
+        position="bottom-center"
+        className="canvas-toolbar"
+        role="group"
+        aria-label={labels.toolbar}
+      >
+        {(["select", "hand", "text"] as const).map((value) => (
+          <ToolButton
+            key={value}
+            icon={value}
+            aria-pressed={tool === value}
+            onClick={() => commands.execute(value)}
+          />
+        ))}
+        <i />
         <ToolButton
-          key={value}
-          icon={value}
-          aria-pressed={tool === value}
-          onClick={() => commands.execute(value)}
+          icon="undo"
+          disabled={dragging || !past.length}
+          onClick={() => commands.execute("undo")}
         />
-      ))}
-      <i />
-      <ToolButton
-        icon="undo"
-        disabled={dragging || !past.length}
-        onClick={() => commands.execute("undo")}
-      />
-      <ToolButton
-        icon="redo"
-        disabled={dragging || !future.length}
-        onClick={() => commands.execute("redo")}
-      />
-      <i />
-      <ToolButton
-        icon="settings"
-        ref={settings}
-        aria-haspopup="dialog"
-        onClick={() => commands.execute("settings")}
-      />
-      {(popup === "settings" || popup === "shortcuts") && (
-        <Settings
-          shortcuts={popup === "shortcuts"}
-          onClose={() => {
-            setPopup(null);
-            if (document.activeElement === document.body)
-              settings.current?.focus();
-          }}
+        <ToolButton
+          icon="redo"
+          disabled={dragging || !future.length}
+          onClick={() => commands.execute("redo")}
         />
-      )}
-    </Panel>
+        <i />
+        <ToolButton
+          icon="settings"
+          ref={settings}
+          aria-haspopup="dialog"
+          onClick={() => commands.execute("settings")}
+        />
+        {(popup === "settings" || popup === "shortcuts") && (
+          <Settings
+            shortcuts={popup === "shortcuts"}
+            onClose={() => {
+              setPopup(null);
+              if (document.activeElement === document.body)
+                settings.current?.focus();
+            }}
+          />
+        )}
+      </Panel>
     </>
   );
 }

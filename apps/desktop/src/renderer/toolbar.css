@@ -228,10 +228,18 @@
   background-size: 5px 5px;
 }
 @media (max-width: 680px) {
-  .react-flow { --dock-inset: 8px; }
-  .react-flow .canvas-toolbar.bottom.center { --toolbar-bottom: 62px; }
-  .react-flow .canvas-switcher.bottom.left { --toolbar-bottom: 16px; }
-  .react-flow .react-flow__minimap.bottom.right { transform: translateY(-58px); }
+  .react-flow {
+    --dock-inset: 8px;
+  }
+  .react-flow .canvas-toolbar.bottom.center {
+    --toolbar-bottom: 62px;
+  }
+  .react-flow .canvas-switcher.bottom.left {
+    --toolbar-bottom: 16px;
+  }
+  .react-flow .react-flow__minimap.bottom.right {
+    transform: translateY(-58px);
+  }
 }
 @media (max-width: 450px) {
   .react-flow .canvas-toolbar {

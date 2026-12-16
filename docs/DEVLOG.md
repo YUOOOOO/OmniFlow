@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P02/P03 格式复核
+
+21c04a4 首次格式命令路径合并，改用独立参数复跑四个底栏文件 Prettier 通过。同步 PROGRESS，沿用前次无头检查，待桌面验收。
+
 ## 2026-12-16 · Codex · P02/P03 底栏
 
 cab71a8 小地图右距 0、缩放右距 22。CanvasToolbar 拆出画布面板，Canvas、toolbar.css、canvas.css 对齐右侧控件。类型、构建、无头模拟桥四宽度与悬停切换通过。同步 PROGRESS、CHANGELOG。未实测物理高分屏，待人工验收，回退 revert 本提交。
