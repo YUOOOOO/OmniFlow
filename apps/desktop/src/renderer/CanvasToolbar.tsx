@@ -18,7 +18,6 @@ function useLabels() {
     ? {
         toolbar: "画布工具栏",
         workspace: "工作区",
-        rename: "重命名画布",
         select: "选择",
         hand: "抓手",
         text: "文本",
@@ -29,7 +28,6 @@ function useLabels() {
     : {
         toolbar: "Canvas tools",
         workspace: "Workspace",
-        rename: "Rename canvas",
         select: "Select",
         hand: "Hand",
         text: "Text",
@@ -81,61 +79,6 @@ function ToolButton({
       {...props}
     >
       <Icon name={icon} />
-    </button>
-  );
-}
-
-function CanvasName({
-  name,
-  rename,
-}: {
-  name: string;
-  rename: (name: string) => void;
-}) {
-  const labels = useLabels();
-  const [editing, setEditing] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  return editing ? (
-    <input
-      autoFocus
-      className="canvas-name"
-      maxLength={256}
-      aria-label={labels.rename}
-      defaultValue={name}
-      onFocus={(event) => event.currentTarget.select()}
-      onBlur={(event) => {
-        rename(event.currentTarget.value);
-        setEditing(false);
-      }}
-      onKeyDown={(event) => {
-        event.stopPropagation();
-        if (event.nativeEvent.isComposing) return;
-        if (event.key === "Escape" || event.key === "Enter") {
-          event.preventDefault();
-          if (event.key === "Escape") event.currentTarget.value = name;
-          event.currentTarget.blur();
-          requestAnimationFrame(() => button.current?.focus());
-        }
-      }}
-    />
-  ) : (
-    <button
-      ref={button}
-      className="canvas-name"
-      title={name}
-      aria-label={`${labels.rename}: ${name}`}
-      onDoubleClick={() => setEditing(true)}
-      onClick={(event) => {
-        if (event.detail === 0) setEditing(true);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "F2" && !event.nativeEvent.isComposing) {
-          event.preventDefault();
-          setEditing(true);
-        }
-      }}
-    >
-      {name}
     </button>
   );
 }
@@ -316,8 +259,11 @@ export function CanvasToolbar({
               timer.current = window.setTimeout(() => setPopup(null), 160);
           }}
         >
-          <ToolButton
-            icon="workspace"
+          <button
+            type="button"
+            className="canvas-trigger"
+            title={current.name}
+            aria-label={labels.workspace + " · " + current.name}
             ref={workspace}
             aria-expanded={workspaceOpen}
             aria-controls={workspaceOpen ? "workspace" : undefined}
@@ -325,7 +271,10 @@ export function CanvasToolbar({
               cancelTimer();
               setPopup(popup === "pinned" ? null : "pinned");
             }}
-          />
+          >
+            <Icon name="workspace" />
+            <span className="canvas-name">{current.name}</span>
+          </button>
           {workspaceOpen && (
             <div
               id="workspace"
@@ -349,10 +298,6 @@ export function CanvasToolbar({
             </div>
           )}
         </div>
-        <CanvasName
-          name={current.name}
-          rename={(name) => dispatch({ type: "rename", name })}
-        />
       </Panel>
       <Panel
         position="bottom-center"

@@ -78,22 +78,23 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.canvas-toolbar .canvas-name {
-  box-sizing: border-box;
-  flex: 0 1 auto;
-  width: auto;
-  max-width: 116px;
-  padding: 0 6px;
-  color: var(--ink);
-  font-weight: 600;
-  cursor: text;
+.canvas-switcher .tool-anchor {
+  min-width: 0;
 }
-.canvas-toolbar input.canvas-name {
-  width: 116px;
-  background: var(--surface);
-  border: none;
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
+.canvas-switcher .canvas-trigger {
+  display: flex;
+  align-items: center;
+  width: auto;
+  max-width: 100%;
+  gap: 8px;
+  padding: 0 8px;
+}
+.canvas-trigger svg {
+  flex: none;
+}
+.canvas-trigger .canvas-name {
+  max-width: 116px;
+  font-weight: 600;
 }
 .tool-anchor {
   position: relative;

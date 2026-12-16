@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P02 画布入口
+
+e5cee11 图标和名称为独立按钮。CanvasToolbar 和 toolbar.css 合并悬停区并移除名称编辑。同步 PROGRESS、CHANGELOG。类型、构建和无头模拟桥图标及名称悬停、双击无编辑、切换通过。待桌面复验，回退 revert 本提交。
+
 ## 2026-12-16 · Codex · P02/P03 格式复核
 
 21c04a4 首次格式命令路径合并，改用独立参数复跑四个底栏文件 Prettier 通过。同步 PROGRESS，沿用前次无头检查，待桌面验收。
