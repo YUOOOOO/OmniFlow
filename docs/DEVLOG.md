@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T28 P03 搜索框重叠
+
+7cb929e 打开搜索后输入框与标题栏重叠。window.css 从固定标题栏规则排除弹窗 header。同步 PROGRESS、CHANGELOG。构建通过，Chromium 无头加载构建 CSS 与简化弹窗结构，800×600、420×400 修复前均越界，修复后输入框与 Esc 位于弹窗和分类栏之间，可输入。未自动实测原生拖动，待桌面复验。回退 revert 本提交。
+
 ## 2026-12-16 · Codex · T28 P01/P03 工作区搜索
 
 bb8b031 上按用户调整隐藏大纲与书签。Navigation、Canvas、Workspace 负责检索和跳转，workspace、preload、IPC、store 增加只读 search，校验当前工作区，旧存档兼容。同步 PRD、DESIGN、PROGRESS、CHANGELOG。workspace.test.ts 覆盖历史排除和工作区隔离，类型、Vitest、构建通过。未桌面自动实测，大工作区打开搜索时读取其他画布可能延迟。待人工复验，回退 revert 本提交。
