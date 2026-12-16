@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T24-layout P05
+
+基于 7acbf09，groups.ts、index.ts 支持可选 layout、插入预览、换序、移出与删除补位，Canvas.tsx 提供双语菜单和插入线。网格按数量平方根向上取整定列，位置记录顺序。同步 PRD、DESIGN、ARCHITECTURE、PROGRESS、CHANGELOG。groups.test.ts 覆盖三模式，Vitest 66 项、类型、改动 TS 的 ESLint、桌面构建通过。未自动实拖及重开数据库，待人工验证插入线与混合尺寸。旧版严格校验，回退需 revert 并恢复布局启用前备份。
+
 ## 2026-12-16 · Codex · T24-selection P05
 
 92873f0 框选容器与卡片时两者均被 .selected 命中，成员描边应隐藏。Canvas.tsx 标记选中容器的成员，canvas.css 排除重复描边，保留实际选区供拖动和复制。同步 DESIGN、PROGRESS、CHANGELOG。分组 Vitest、类型、ESLint、Prettier、构建通过。未自动实拖，待人工对照整框、单选和框外卡片，注意悬停仍有反馈。回退可 revert 此提交。

@@ -368,3 +368,52 @@ it("highlights incoming cards while preserving preview ownership", () => {
   groupMove(nodes, new Map([["a", { x: 10, y: 0 }]]), undefined, true, inside);
   expect(inside.size).toBe(0);
 });
+
+it.each(["vertical", "horizontal", "grid"] as const)(
+  "inserts, reorders and closes gaps in %s",
+  (layout) => {
+    const initial = create("container");
+    const g = apply(initial, { type: "configure", id: "g", patch: { layout } });
+    const [a, b, , frame] = g.current.nodes;
+    expect(b.position.y - a.position.y).toBe(layout === "vertical" ? 144 : 0);
+    expect(b.position.x - a.position.x).toBe(layout === "vertical" ? 0 : 224);
+    const positions = new Map([
+      ["c", { x: a.position.x - 10, y: a.position.y - 10 }],
+    ]);
+    const lines = new Map();
+    const preview = groupMove(
+      g.current.nodes,
+      positions,
+      undefined,
+      true,
+      new Set(),
+      lines,
+    );
+    expect(lines.has("g")).toBe(true);
+    expect(preview[3]).toEqual(frame);
+    const added = apply(g, { type: "move", positions });
+    expect(added.current.nodes[2].position).toEqual(a.position);
+    if (layout === "grid")
+      expect(added.current.nodes[1].position.y).toBe(a.position.y + 144);
+    const moved = apply(added, {
+      type: "move",
+      positions: new Map([
+        ["b", { x: a.position.x - 20, y: a.position.y - 20 }],
+      ]),
+    });
+    expect(moved.current.nodes[1].position).toEqual(a.position);
+    const out = apply(moved, {
+      type: "move",
+      positions: new Map([["b", { x: 2000, y: 2000 }]]),
+    });
+    expect(out.current.nodes[2].position).toEqual(a.position);
+    expect(apply(out, { type: "undo" }).current).toEqual(moved.current);
+    expect(apply(g, { type: "undo" }).current).toEqual(initial.current);
+    const free = apply(out, {
+      type: "configure",
+      id: "g",
+      patch: { layout: "free" },
+    });
+    expect(free.current.nodes[2]).toEqual(out.current.nodes[2]);
+  },
+);

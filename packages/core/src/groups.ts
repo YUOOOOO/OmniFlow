@@ -2,6 +2,7 @@ import type { Point, TextNode } from "./index";
 export const containerMinimum = { width: 378, height: 196 } as const;
 export type Group = Readonly<{
   kind: "ordinary" | "container";
+  layout?: "free" | "horizontal" | "vertical" | "grid";
   collapsed: boolean;
   background: "clear" | "tinted";
   border: "solid" | "dashed";
@@ -20,7 +21,12 @@ export type GroupCommand =
       measured?: Measurements;
     }
   | { type: "ungroup"; id: string }
-  | { type: "configure"; id: string; patch: Partial<Omit<Group, "kind">> };
+  | {
+      type: "configure";
+      id: string;
+      measured?: Measurements;
+      patch: Partial<Omit<Group, "kind">>;
+    };
 
 export function validGroups(nodes: readonly TextNode[]) {
   const frames = new Set<string>();
@@ -31,7 +37,10 @@ export function validGroups(nodes: readonly TextNode[]) {
       !g ||
       typeof g !== "object" ||
       Array.isArray(g) ||
-      Object.keys(g).length !== 4 ||
+      Object.keys(g).length !== ("layout" in g ? 5 : 4) ||
+      ("layout" in g &&
+        (g.kind !== "container" ||
+          !["free", "horizontal", "vertical", "grid"].includes(g.layout!))) ||
       n.groupId !== undefined ||
       !n.width ||
       !n.height ||
@@ -179,13 +188,145 @@ export function changeGroup(nodes: readonly TextNode[], c: GroupCommand) {
     return nodes
       .filter((n) => n.id !== c.id || !n.group)
       .map((n) => (n.groupId === c.id ? member(n) : n));
-  return nodes.map((n) =>
+  const configured = nodes.map((n) =>
     n.id === c.id &&
     n.group?.kind === "container" &&
     Object.entries(c.patch).some(([k, v]) => n.group?.[k as keyof Group] !== v)
       ? { ...n, group: { ...n.group, ...c.patch } }
       : n,
   );
+  return c.patch.layout &&
+    nodes.some((n) => n.id === c.id && n.group?.layout !== c.patch.layout)
+    ? arrangeContainers(configured, new Set([c.id]), c.measured)
+    : configured;
+}
+export type InsertLine = { x1: number; y1: number; x2: number; y2: number };
+function readingOrder(a: TextNode, b: TextNode) {
+  return a.position.y - b.position.y || a.position.x - b.position.x;
+}
+function insertion(
+  frame: TextNode,
+  fixed: TextNode[],
+  point: Point,
+  measured?: Measurements,
+  lines?: Map<string, InsertLine>,
+) {
+  const vertical = frame.group?.layout === "vertical";
+  const left = frame.position.x - frame.width! / 2 + 24,
+    top = frame.position.y - frame.height! / 2 + 52;
+  let index = 0;
+  if (fixed.length) {
+    let nearest = 0,
+      distance = Infinity;
+    for (const [i, n] of fixed.entries()) {
+      const dx = point.x - n.position.x,
+        dy = point.y - n.position.y;
+      const d = vertical
+        ? Math.abs(dy)
+        : frame.group?.layout === "horizontal"
+          ? Math.abs(dx)
+          : Math.hypot(dx, dy);
+      if (d < distance) {
+        nearest = i;
+        distance = d;
+      }
+    }
+    const n = fixed[nearest],
+      size = dimensions(n, measured);
+    const after = vertical ? point.y >= n.position.y : point.x >= n.position.x;
+    index = nearest + Number(after);
+    const edge = after ? 1 : -1;
+    const x = n.position.x + edge * (size.width / 2 + 12),
+      y = n.position.y + edge * (size.height / 2 + 12);
+    lines?.set(
+      frame.id,
+      vertical
+        ? { x1: left, x2: left + frame.width! - 48, y1: y, y2: y }
+        : {
+            x1: x,
+            x2: x,
+            y1: n.position.y - size.height / 2,
+            y2: n.position.y + size.height / 2,
+          },
+    );
+  } else
+    lines?.set(
+      frame.id,
+      vertical
+        ? { x1: left, x2: left + frame.width! - 48, y1: top, y2: top }
+        : { x1: left, x2: left, y1: top, y2: top + frame.height! - 76 },
+    );
+  return index;
+}
+
+// Rows share a centre line, so persisted positions also encode reading order.
+export function arrangeContainers(
+  nodes: readonly TextNode[],
+  ids: ReadonlySet<string>,
+  measured?: Measurements,
+  incoming = new Set<string>(),
+) {
+  const updates = new Map<string, TextNode>();
+  for (const frame of nodes) {
+    const mode = frame.group?.layout;
+    if (!mode || mode === "free" || !ids.has(frame.id)) continue;
+    const members = nodes
+      .filter((n) => n.groupId === frame.id)
+      .sort(readingOrder);
+    const ordered = members.filter((n) => !incoming.has(n.id));
+    const moving = members.filter((n) => incoming.has(n.id));
+    if (moving.length)
+      ordered.splice(
+        insertion(frame, ordered, moving[0].position, measured),
+        0,
+        ...moving,
+      );
+    const columns =
+      mode === "vertical"
+        ? 1
+        : mode === "grid"
+          ? Math.ceil(Math.sqrt(ordered.length))
+          : ordered.length;
+    const widths = Array<number>(columns).fill(0),
+      heights = Array<number>(Math.ceil(ordered.length / (columns || 1))).fill(
+        0,
+      );
+    for (const [i, n] of ordered.entries()) {
+      const size = dimensions(n, measured),
+        col = i % columns,
+        row = Math.floor(i / columns);
+      widths[col] = Math.max(widths[col], size.width);
+      heights[row] = Math.max(heights[row], size.height);
+    }
+    const left = frame.position.x - frame.width! / 2,
+      top = frame.position.y - frame.height! / 2;
+    let x = left + 24,
+      y = top + 52;
+    const xs = widths.map((w) => {
+      const center = x + w / 2;
+      x += w + 24;
+      return center;
+    });
+    const ys = heights.map((h) => {
+      const center = y + h / 2;
+      y += h + 24;
+      return center;
+    });
+    const width = Math.max(containerMinimum.width, x - left),
+      height = Math.max(containerMinimum.height, y - top);
+    updates.set(frame.id, {
+      ...frame,
+      width,
+      height,
+      position: { x: left + width / 2, y: top + height / 2 },
+    });
+    for (const [i, n] of ordered.entries())
+      updates.set(n.id, {
+        ...n,
+        position: { x: xs[i % columns], y: ys[Math.floor(i / columns)] },
+      });
+  }
+  return nodes.map((n) => updates.get(n.id) ?? n);
 }
 
 // T23 supplies absolute centres for directly dragged nodes. A frame delta wins over its children.
@@ -195,6 +336,7 @@ export function groupMove(
   measured?: Measurements,
   preview = false,
   dropTargets?: Set<string>,
+  lines?: Map<string, InsertLine>,
 ) {
   // Use the same pre-drag frame as the renderer, never the growing preview.
   const original = nodes;
@@ -223,6 +365,12 @@ export function groupMove(
               !deltas.has(n.id),
           )
           .reverse();
+  const automatic = new Map(
+    containers
+      .filter((f) => f.group?.layout && f.group.layout !== "free")
+      .map((f) => [f.id, f]),
+  );
+  const affected = new Set<string>();
   const pending = new Set<string>();
   const result = nodes.map((n) => {
     const d = deltas.get(n.groupId ?? n.id);
@@ -241,6 +389,11 @@ export function groupMove(
         Math.abs(position.x - f.position.x) <= f.width! / 2 &&
         Math.abs(position.y - f.position.y) <= f.height! / 2,
     );
+    if (n.groupId && automatic.has(n.groupId)) affected.add(n.groupId);
+    if (target && automatic.has(target.id)) {
+      affected.add(target.id);
+      pending.add(n.id);
+    }
     if (preview) {
       if (target && target.id !== n.groupId) dropTargets?.add(target.id);
       return moved;
@@ -248,12 +401,39 @@ export function groupMove(
     if (target) pending.add(n.id);
     return member(moved, target?.id);
   });
-  if (preview) return result;
+  if (preview) {
+    if (lines)
+      for (const id of affected) {
+        const frame = automatic.get(id)!;
+        const moving = result
+          .filter(
+            (n) =>
+              pending.has(n.id) &&
+              containers.find(
+                (f) =>
+                  Math.abs(n.position.x - f.position.x) <= f.width! / 2 &&
+                  Math.abs(n.position.y - f.position.y) <= f.height! / 2,
+              )?.id === id,
+          )
+          .sort(readingOrder);
+        if (moving.length)
+          insertion(
+            frame,
+            nodes
+              .filter((n) => n.groupId === id && !positions.has(n.id))
+              .sort(readingOrder),
+            moving[0].position,
+            measured,
+            lines,
+          );
+      }
+    return result;
+  }
   // Classify the whole batch before placement. Moving siblings vacate their old slots.
   const frames = new Map(containers.map((f) => [f.id, f]));
   const occupied = new Map<string, TextNode[]>();
   for (const [index, n] of result.entries()) {
-    if (!n.groupId || !pending.has(n.id)) continue;
+    if (!n.groupId || automatic.has(n.groupId) || !pending.has(n.id)) continue;
     const frame = frames.get(n.groupId)!;
     const fixed =
       occupied.get(frame.id) ??
@@ -273,6 +453,7 @@ export function groupMove(
       sources.add(source);
   }
   for (const id of sources) {
+    if (automatic.has(id)) continue;
     const frame = frames.get(id)!;
     const children = occupied.get(id) ?? result.filter((n) => n.groupId === id);
     const bounds = children.length
@@ -293,8 +474,8 @@ export function groupMove(
     measured,
     new Set([...sources, ...occupied.keys()]),
   );
-  const changed = fitted.map((n, i) =>
-    n === nodes[i] && !occupied.has(n.id) ? original[i] : n,
+  const changed = arrangeContainers(fitted, affected, measured, pending).map(
+    (n, i) => (n === nodes[i] && !occupied.has(n.id) ? original[i] : n),
   );
   return changed.some((n) => n.group && (n.width! > 16384 || n.height! > 16384))
     ? original.slice()

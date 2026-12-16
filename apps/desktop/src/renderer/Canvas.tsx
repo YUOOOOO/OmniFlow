@@ -10,7 +10,13 @@ import {
 import { viewportMemory } from "./viewport";
 import type { Editor } from "./Workspace";
 import type { Session } from "../workspace";
-function GuideOverlay({ guides }: { guides: Guides }) {
+function GuideOverlay({
+  guides,
+  lines,
+}: {
+  guides: Guides;
+  lines: Map<string, InsertLine>;
+}) {
   const { x, y, zoom } = useViewport();
   return (
     <svg
@@ -41,6 +47,17 @@ function GuideOverlay({ guides }: { guides: Guides }) {
           x2="100%"
         />
       )}
+      {Array.from(lines, ([id, line]) => (
+        <line
+          key={id}
+          strokeWidth={3}
+          strokeLinecap="round"
+          x1={x + zoom * line.x1}
+          x2={x + zoom * line.x2}
+          y1={y + zoom * line.y1}
+          y2={y + zoom * line.y2}
+        />
+      ))}
     </svg>
   );
 }
@@ -62,6 +79,7 @@ import {
 import {
   paddedContainers,
   containerMinimum,
+  type InsertLine,
   groupMove,
   scaleGroup,
   groupSelection,
@@ -563,6 +581,7 @@ function CanvasView({ editor, session }: Props) {
   const geometry = preview?.measured ?? baseline ?? measured;
   const source = paddedContainers(history.current.nodes, geometry);
   const frame = size && source.find((n) => n.id === size.id && n.group);
+  const lines = new Map<string, InsertLine>();
   const dropTargets = new Set<string>();
   const displayed = frame
     ? scaleGroup(
@@ -579,7 +598,14 @@ function CanvasView({ editor, session }: Props) {
           baseline ?? measured,
         )
       : preview
-        ? groupMove(source, preview.positions, geometry, true, dropTargets)
+        ? groupMove(
+            source,
+            preview.positions,
+            geometry,
+            true,
+            dropTargets,
+            lines,
+          )
         : source;
   const collapsed = new Set(
     source.filter((n) => n.group?.collapsed).map((n) => n.id),
@@ -652,10 +678,22 @@ function CanvasView({ editor, session }: Props) {
     function configure(patch: Partial<Omit<Group, "kind">>) {
       exitResize();
       setSelected(new Set([id]));
-      dispatch({ type: "configure", id, patch });
+      dispatch({ type: "configure", id, patch, measured });
     }
     if (group.kind === "container") {
       option("重命名", "Rename", () => setEditing(id));
+      for (const [layout, cn, en] of [
+        ["free", "自由布局", "Free layout"],
+        ["vertical", "纵向排列", "Vertical"],
+        ["horizontal", "横向排列", "Horizontal"],
+        ["grid", "网格排列", "Grid"],
+      ] as const) {
+        const active = (group.layout ?? "free") === layout;
+        const mark = active ? "✓ " : "";
+        option(mark + cn, mark + en, () => {
+          if (!active) configure({ layout });
+        });
+      }
       const tinted = group.background === "tinted",
         solid = group.border === "solid";
       option(
@@ -847,7 +885,7 @@ function CanvasView({ editor, session }: Props) {
             color="var(--dot)"
           />
         )}
-        {preview && <GuideOverlay guides={preview.guides} />}
+        {preview && <GuideOverlay guides={preview.guides} lines={lines} />}
         <ZoomPanel />
         <CanvasToolbar
           navigate={editor.navigate}

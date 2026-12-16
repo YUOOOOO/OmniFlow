@@ -1,4 +1,5 @@
 import {
+  arrangeContainers,
   changeGroup,
   paddedContainers,
   groupMove,
@@ -121,7 +122,12 @@ export function applyTextCommand(
       const ids = groupSelection(current.nodes, command.ids);
       const nodes = current.nodes.filter((node) => !ids.has(node.id));
       if (nodes.length === current.nodes.length) return history;
-      next = { ...current, nodes };
+      const parents = new Set(
+        current.nodes.flatMap((n) =>
+          ids.has(n.id) && n.groupId ? [n.groupId] : [],
+        ),
+      );
+      next = { ...current, nodes: arrangeContainers(nodes, parents) };
       break;
     }
     case "paste":
@@ -184,7 +190,11 @@ export function applyTextCommand(
       next = {
         ...current,
         nodes: node.groupId
-          ? paddedContainers(nodes, measured, new Set([node.groupId]))
+          ? arrangeContainers(
+              paddedContainers(nodes, measured, new Set([node.groupId])),
+              new Set([node.groupId]),
+              measured,
+            )
           : nodes,
       };
       break;
@@ -210,7 +220,9 @@ export function applyTextCommand(
     }
   }
   if (
-    command.type === "resize" &&
+    (command.type === "resize" ||
+      command.type === "configure" ||
+      command.type === "remove") &&
     next.nodes.some((n) => n.group && (n.width! > 16384 || n.height! > 16384))
   )
     return history;
