@@ -149,6 +149,9 @@ h1::before {
 .group-frame.tinted {
   background: color-mix(in srgb, var(--focus) 9%, transparent);
 }
+.group-frame.drop {
+  background: color-mix(in srgb, var(--focus) 26%, transparent);
+}
 .selected .group-frame {
   border-color: var(--focus);
 }

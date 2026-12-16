@@ -136,7 +136,7 @@ it("refits diagonal departures without moving survivors in one history step", ()
     const survivor = g.current.nodes[index];
     expect(h.current.nodes[index]).toEqual(survivor);
     expect(h.current.nodes[3]).toMatchObject({
-      width: 248,
+      width: 378,
       height: 196,
       position: { x: survivor.position.x, y: survivor.position.y - 14 },
     });
@@ -155,9 +155,9 @@ it("shrinks an emptied batch at the original top left and fits transfers", () =>
     ]),
   });
   expect(empty.current.nodes[3]).toMatchObject({
-    width: 180,
-    height: 110,
-    position: { x: -34, y: -57 },
+    width: 378,
+    height: 196,
+    position: { x: 65, y: -14 },
   });
   const two = apply(g, {
     type: "group",
@@ -174,7 +174,7 @@ it("shrinks an emptied batch at the original top left and fits transfers", () =>
   });
   expect(preview.slice(3)).toEqual(two.current.nodes.slice(3));
   const moved = apply(two, { type: "move", positions });
-  expect(moved.current.nodes[3].width).toBe(248);
+  expect(moved.current.nodes[3].width).toBe(378);
   expect(moved.current.nodes[1].groupId).toBe("other");
   expect(moved.current.nodes[4].height).toBe(340);
   expect(apply(moved, { type: "undo" }).current).toEqual(two.current);
@@ -353,4 +353,18 @@ it("persists the visible minimum frame on a small drop into an empty container",
   expect(dropped).toEqual(paddedContainers(dropped));
   const moved = groupMove(dropped, new Map([["c", { x: 0, y: 0 }]]));
   expect(moved[1]).toEqual(dropped[1]);
+});
+
+it("highlights incoming cards while preserving preview ownership", () => {
+  const nodes = create("container").current.nodes;
+  const targets = new Set<string>();
+  const positions = new Map([["c", { x: 100, y: 0 }]]);
+  const preview = groupMove(nodes, positions, undefined, true, targets);
+  expect([...targets]).toEqual(["g"]);
+  expect(preview[2].groupId).toBeUndefined();
+  expect(preview[3]).toEqual(nodes[3]);
+  expect(groupMove(nodes, positions)[2].groupId).toBe("g");
+  const inside = new Set<string>();
+  groupMove(nodes, new Map([["a", { x: 10, y: 0 }]]), undefined, true, inside);
+  expect(inside.size).toBe(0);
 });

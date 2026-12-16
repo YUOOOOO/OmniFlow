@@ -61,6 +61,7 @@ import {
 } from "@xyflow/react";
 import {
   paddedContainers,
+  containerMinimum,
   groupMove,
   scaleGroup,
   groupSelection,
@@ -102,6 +103,7 @@ type SizePreview = {
 type Note = Node<
   {
     group?: Group;
+    drop?: boolean;
     text: string;
     width?: number;
     height?: number;
@@ -140,14 +142,14 @@ function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
     const width = Math.min(
       16384,
       Math.max(
-        180,
+        data.group?.kind === "container" ? containerMinimum.width : 180,
         Math.round(origin.width + (event.clientX - origin.x) / origin.zoom),
       ),
     );
     const height = Math.min(
       16384,
       Math.max(
-        110,
+        data.group?.kind === "container" ? containerMinimum.height : 110,
         Math.round(origin.height + (event.clientY - origin.y) / origin.zoom),
       ),
     );
@@ -203,7 +205,9 @@ function NoteView({ data, id, selected }: NodeProps<Note>) {
   if (data.group)
     return (
       <div
-        className={"group-frame " + data.group.background}
+        className={
+          "group-frame " + data.group.background + (data.drop ? " drop" : "")
+        }
         style={{
           width: data.group.collapsed ? 220 : data.width,
           height: data.group.collapsed ? 44 : data.height,
@@ -559,6 +563,7 @@ function CanvasView({ editor, session }: Props) {
   const geometry = preview?.measured ?? baseline ?? measured;
   const source = paddedContainers(history.current.nodes, geometry);
   const frame = size && source.find((n) => n.id === size.id && n.group);
+  const dropTargets = new Set<string>();
   const displayed = frame
     ? scaleGroup(
         source,
@@ -574,7 +579,7 @@ function CanvasView({ editor, session }: Props) {
           baseline ?? measured,
         )
       : preview
-        ? groupMove(source, preview.positions, geometry, true)
+        ? groupMove(source, preview.positions, geometry, true, dropTargets)
         : source;
   const collapsed = new Set(
     source.filter((n) => n.group?.collapsed).map((n) => n.id),
@@ -590,6 +595,7 @@ function CanvasView({ editor, session }: Props) {
       position,
       data: {
         group,
+        drop: dropTargets.has(id),
         text,
         position,
         width,

@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T24-feedback P05
+
+基于 27232da，groups.test.ts 先复现移空 180×110、单卡收框宽 248 和外部卡片进入目标集为空。groups.ts 与 Canvas.tsx 共用默认卡片加留白的 378×196 下限。groupMove 新增可选目标集合，Canvas 预览与释放共用中心命中规则，吸附与命令调用兼容。canvas.css 临时使用主题色 26%。修复旧空框接收小卡后保存旧尺寸。同步 DESIGN、PROGRESS、CHANGELOG。Vitest 63 项、类型、改动 TS 的 ESLint、构建通过。未做桌面实拖与数据库重开，待人工确认背景对比度，回退用 git revert 本次提交。
+
 ## 2026-12-15 · Codex · T24-drop P05 审查修复
 
 核对 e1eb1f6 后，groups.test.ts 复现两项：混合拖动间距 10 而非 24，小卡落入空框保存宽 180、显示宽 220。groups.ts 仅对原同组双方保留紧凑落点，落定后按显示规则校正目标框，再检查上限。两项修复均经独立复审通过。同步 DESIGN、PROGRESS、CHANGELOG。

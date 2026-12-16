@@ -1,4 +1,5 @@
 import type { Point, TextNode } from "./index";
+export const containerMinimum = { width: 378, height: 196 } as const;
 export type Group = Readonly<{
   kind: "ordinary" | "container";
   collapsed: boolean;
@@ -112,9 +113,15 @@ export function paddedContainers(
   }
   return nodes.map((f) => {
     const members = children.get(f.id);
-    if (!members || f.group?.kind !== "container" || f.group.collapsed)
+    if (
+      f.group?.kind !== "container" ||
+      f.group.collapsed ||
+      (only && !only.has(f.id))
+    )
       return f;
-    const b = memberBounds(members, measured);
+    const b = members
+      ? memberBounds(members, measured)
+      : { position: f.position, width: 0, height: 0 };
     const dx = b.position.x - f.position.x,
       dy = b.position.y - f.position.y;
     const dw = (b.width - f.width!) / 2,
@@ -123,11 +130,13 @@ export function paddedContainers(
       right = Math.max(0, dw + dx);
     const top = Math.max(0, dh - dy),
       bottom = Math.max(0, dh + dy);
-    if (Math.max(left, right, top, bottom) < 1e-8) return f;
+    const width = Math.max(containerMinimum.width, f.width! + left + right);
+    const height = Math.max(containerMinimum.height, f.height! + top + bottom);
+    if (width - f.width! < 1e-8 && height - f.height! < 1e-8) return f;
     return {
       ...f,
-      width: f.width! + left + right,
-      height: f.height! + top + bottom,
+      width,
+      height,
       position: {
         x: f.position.x + (right - left) / 2,
         y: f.position.y + (bottom - top) / 2,
@@ -160,10 +169,11 @@ export function changeGroup(nodes: readonly TextNode[], c: GroupCommand) {
         border: c.kind === "ordinary" ? "dashed" : "solid",
       },
     };
-    return [
+    const grouped = [
       ...nodes.map((n) => (c.ids.has(n.id) ? member(n, c.id) : n)),
       frame,
     ];
+    return paddedContainers(grouped, c.measured, new Set([frame.id]));
   }
   if (c.type === "ungroup")
     return nodes
@@ -184,6 +194,7 @@ export function groupMove(
   positions: ReadonlyMap<string, Point>,
   measured?: Measurements,
   preview = false,
+  dropTargets?: Set<string>,
 ) {
   // Use the same pre-drag frame as the renderer, never the growing preview.
   const original = nodes;
@@ -201,16 +212,17 @@ export function groupMove(
     if (owner && (owner === id || !deltas.has(owner)))
       deltas.set(owner, { x: p.x - n.position.x, y: p.y - n.position.y });
   }
-  const containers = preview
-    ? []
-    : nodes
-        .filter(
-          (n) =>
-            n.group?.kind === "container" &&
-            !n.group.collapsed &&
-            !deltas.has(n.id),
-        )
-        .reverse();
+  const containers =
+    preview && !dropTargets
+      ? []
+      : nodes
+          .filter(
+            (n) =>
+              n.group?.kind === "container" &&
+              !n.group.collapsed &&
+              !deltas.has(n.id),
+          )
+          .reverse();
   const pending = new Set<string>();
   const result = nodes.map((n) => {
     const d = deltas.get(n.groupId ?? n.id);
@@ -223,12 +235,16 @@ export function groupMove(
     )
       return n;
     const moved = { ...n, position };
-    if (preview || d) return moved;
+    if (d || (preview && !dropTargets)) return moved;
     const target = containers.find(
       (f) =>
         Math.abs(position.x - f.position.x) <= f.width! / 2 &&
         Math.abs(position.y - f.position.y) <= f.height! / 2,
     );
+    if (preview) {
+      if (target && target.id !== n.groupId) dropTargets?.add(target.id);
+      return moved;
+    }
     if (target) pending.add(n.id);
     return member(moved, target?.id);
   });
@@ -262,11 +278,10 @@ export function groupMove(
     const bounds = children.length
       ? memberBounds(children, measured)
       : {
-          width: 180,
-          height: 110,
+          ...containerMinimum,
           position: {
-            x: frame.position.x - (frame.width! - 180) / 2,
-            y: frame.position.y - (frame.height! - 110) / 2,
+            x: frame.position.x - (frame.width! - containerMinimum.width) / 2,
+            y: frame.position.y - (frame.height! - containerMinimum.height) / 2,
           },
         };
     if (bounds.width > 16384 || bounds.height > 16384) return original.slice();
@@ -276,9 +291,11 @@ export function groupMove(
   const fitted = paddedContainers(
     result.map((n) => frames.get(n.id) ?? n),
     measured,
-    new Set(occupied.keys()),
+    new Set([...sources, ...occupied.keys()]),
   );
-  const changed = fitted.map((n, i) => (n === nodes[i] ? original[i] : n));
+  const changed = fitted.map((n, i) =>
+    n === nodes[i] && !occupied.has(n.id) ? original[i] : n,
+  );
   return changed.some((n) => n.group && (n.width! > 16384 || n.height! > 16384))
     ? original.slice()
     : changed;
@@ -363,6 +380,10 @@ export function scaleGroup(
   position: Point,
   measured?: Measurements,
 ) {
+  if (frame.group?.kind === "container") {
+    width = Math.max(width, containerMinimum.width);
+    height = Math.max(height, containerMinimum.height);
+  }
   const sx = width / frame.width!,
     sy = height / frame.height!;
   const scaled = nodes.map((n) => {
