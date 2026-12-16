@@ -1,0 +1,77 @@
+.canvas-nav {
+  position: absolute;
+  z-index: 6;
+  top: 48px;
+  left: 14px;
+  max-width: calc(100vw - 28px);
+  max-height: calc(100vh - 138px);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--dot);
+  border-radius: 12px;
+  box-shadow: var(--floating-shadow);
+  font: 13px system-ui;
+}
+.canvas-nav button,
+.canvas-nav input,
+.canvas-nav textarea {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  min-width: 0;
+  padding: 6px 8px;
+}
+.canvas-nav button {
+  display: block;
+  width: auto;
+  height: auto;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.canvas-nav button:disabled {
+  opacity: 0.5;
+}
+.canvas-nav button:hover,
+.canvas-nav button[aria-pressed="true"],
+.nav-row[aria-current="true"] {
+  background: var(--active-tool);
+  color: var(--focus);
+}
+.canvas-nav input,
+.canvas-nav textarea {
+  border: 1px solid var(--dot);
+  flex: 1;
+}
+.nav-list {
+  overflow: auto;
+  width: min(320px, calc(100vw - 48px));
+}
+.nav-row,
+.canvas-nav form {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 7px;
+}
+.canvas-nav form {
+  flex: 1;
+  min-width: 0;
+}
+.nav-child {
+  padding-left: 16px;
+}
+.canvas-nav .nav-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+.nav-row[aria-current="true"] {
+  box-shadow: inset 3px 0 var(--focus);
+}

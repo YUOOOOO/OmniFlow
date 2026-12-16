@@ -1,3 +1,4 @@
+import { Navigation } from "./Navigation";
 import { alignDrag, type Guides } from "./smartGuides";
 import { minZoom, maxZoom, parseZoom } from "./zoom";
 import { useLayoutEffect, useState, useRef, type PointerEvent } from "react";
@@ -614,8 +615,11 @@ function CanvasView({ editor, session }: Props) {
             lines,
           )
         : source;
+  const [revealed, setRevealed] = useState<string>();
   const collapsed = new Set(
-    source.filter((n) => n.group?.collapsed).map((n) => n.id),
+    source
+      .filter((n) => n.group?.collapsed && n.id !== revealed)
+      .map((n) => n.id),
   );
   const selectedContainers = new Set(
     source
@@ -639,7 +643,10 @@ function CanvasView({ editor, session }: Props) {
       measured: (preview?.measured ?? measured).get(id),
       position,
       data: {
-        group,
+        group:
+          group?.collapsed && id === revealed
+            ? { ...group, collapsed: false }
+            : group,
         drop: dropTargets.has(id),
         text,
         position,
@@ -1031,6 +1038,20 @@ function CanvasView({ editor, session }: Props) {
           dragging={dragging}
         />
       </ReactFlow>
+      <Navigation
+        nodes={source}
+        selected={selected}
+        dispatch={dispatch}
+        select={setSelected}
+        reveal={setRevealed}
+        storageKey={
+          "omniflow.bookmarks.v1:" +
+          JSON.stringify([
+            session.document.workspaceId,
+            session.document.canvasId,
+          ])
+        }
+      />
       {menu && (
         <BackgroundMenu
           options={options}
