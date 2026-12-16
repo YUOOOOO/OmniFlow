@@ -1,10 +1,16 @@
+import { registerUpdates } from "./updates";
 import { app, BrowserWindow } from "electron";
 import { join } from "node:path";
 import { registerWorkspace } from "./workspace-ipc";
 
 async function start() {
   await app.whenReady();
+  if (process.platform === "win32")
+    app.setAppUserModelId("com.yuooooo.omniflow");
   const window = new BrowserWindow({
+    icon: app.isPackaged
+      ? join(process.resourcesPath, "icon.ico")
+      : join(__dirname, "../../build/icon.ico"),
     title: "OmniFlow",
     frame: false,
     resizable: true,
@@ -17,7 +23,8 @@ async function start() {
       sandbox: true,
     },
   });
-  registerWorkspace(window, app.getPath("userData"));
+  const updates = registerUpdates(window);
+  registerWorkspace(window, app.getPath("userData"), updates);
   const contents = window.webContents;
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event) => event.preventDefault());

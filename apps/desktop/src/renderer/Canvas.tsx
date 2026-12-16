@@ -390,6 +390,12 @@ function ZoomPanel() {
   );
 }
 
+function canvasSize() {
+  return {
+    innerWidth: window.innerWidth,
+    innerHeight: window.innerHeight - 34,
+  };
+}
 function CanvasView({ editor, session }: Props) {
   const flow = useReactFlow<Note>();
   const { preferences, zh } = usePreferences();
@@ -403,9 +409,9 @@ function CanvasView({ editor, session }: Props) {
       () => window.localStorage,
     ),
   );
-  const [initial] = useState(() => memory.viewport(window));
+  const [initial] = useState(() => memory.viewport(canvasSize()));
   useLayoutEffect(() => {
-    const resize = () => void flow.setViewport(memory.viewport(window));
+    const resize = () => void flow.setViewport(memory.viewport(canvasSize()));
     window.addEventListener("resize", resize);
     window.addEventListener("beforeunload", memory.flush);
     return () => {
@@ -894,7 +900,7 @@ function CanvasView({ editor, session }: Props) {
         nodeTypes={nodeTypes}
         nodeOrigin={[0.5, 0.5]}
         defaultViewport={initial}
-        onViewportChange={(viewport) => memory.move(viewport, window)}
+        onViewportChange={(viewport) => memory.move(viewport, canvasSize())}
         onNodesChange={(changes) => {
           const positions = new Map<string, Point>();
           let moving = false;

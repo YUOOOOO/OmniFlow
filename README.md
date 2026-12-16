@@ -52,3 +52,7 @@ OmniFlow 选用 Electron、React 和 TypeScript 构建桌面应用，使用 Reac
 ## 许可证
 
 OmniFlow 的开源许可证尚未确定。第三方代码的许可条款仅适用于相应代码。
+
+## Windows 安装版更新
+
+正式版本将 apps/desktop/package.json 版本号递增为稳定版，运行 pnpm --filter @omniflow/desktop dist:win。在 YUOOOOO/OmniFlow 的 GitHub Releases 创建相应 v版本号 的正式发布，上传 apps/desktop/.local/release 下的安装程序、同名 .blockmap 和 latest.yml。保留上一版文件供差分下载。首次安装后，在设置 → 关于下载并重启安装更新。差分不可用时会下载完整安装包。

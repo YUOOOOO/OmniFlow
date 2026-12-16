@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P02/P03/P06 标题、更新及图标
+
+6ed9158 节点与标题重叠，Canvas、toolbar.css 隔离顶部 34px。main、preload、Settings、updates 接入安装版更新，workspace-ipc 保存完成再重启。package.json 与锁文件引入 MIT electron-updater 和 electron-builder，替代需维护安装器与差分协议。build/icon.ico 复用左上标志，应用及快捷方式共用图标。同步 PROGRESS、CHANGELOG、README。71 项、类型、构建、无头节点遮挡检查、NSIS 清单 SHA512、blockmap 存在性与打包图标副本校验通过。未签名、未发布、未实测安装和跨版本更新。回退 revert 本提交。
+
 ## 2026-12-16 · Codex · P02/P03 图标焦点
 
 window.css 去除图标按钮浏览器轮廓，键盘焦点用主题底色。同步 PROGRESS、CHANGELOG。构建及无头模拟桥验证 Canvas 标识消失、入口聚焦无轮廓及悬停展开。待桌面复验，回退 revert 本提交。

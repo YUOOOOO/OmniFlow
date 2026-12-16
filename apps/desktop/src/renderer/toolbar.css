@@ -181,7 +181,9 @@
   padding: 0 4px;
 }
 .workspace-view {
-  height: 100%;
+  position: absolute;
+  inset: 34px 0 0;
+  overflow: hidden;
 }
 .workspace-alert {
   position: fixed;

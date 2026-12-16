@@ -11,6 +11,68 @@ import { Shortcuts } from "./Shortcuts";
 import { commands, useCommands } from "./commands";
 import "./settings.css";
 
+import type { UpdateBridge, UpdateState } from "../updates";
+declare global {
+  interface Window {
+    updates: UpdateBridge;
+  }
+}
+function UpdatePanel() {
+  const { zh } = usePreferences();
+  const [state, set] = useState<UpdateState>({ phase: "idle" });
+  useLayoutEffect(() => {
+    let alive = true;
+    const off = window.updates.subscribe((next) => {
+      alive = false;
+      set(next);
+    });
+    void window.updates.action("status").then((next) => {
+      if (alive) set(next);
+    });
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
+  const labels = {
+    idle: ["检查更新", "Check for updates"],
+    unsupported: [
+      "请使用 Windows 安装版更新",
+      "Updates require the Windows installer",
+    ],
+    checking: ["正在检查…", "Checking…"],
+    latest: ["已是最新版本", "Up to date"],
+    available: ["下载更新", "Download update"],
+    downloading: ["正在下载", "Downloading"],
+    ready: ["重启并安装", "Restart and install"],
+    saving: ["正在保存…", "Saving…"],
+    error: ["更新失败，点击重试", "Update failed, retry"],
+  };
+  const action =
+    state.phase === "available"
+      ? "download"
+      : state.phase === "ready"
+        ? "install"
+        : "check";
+  const message = [
+    labels[state.phase][zh ? 0 : 1],
+    state.version,
+    state.phase === "downloading" ? state.percent + "%" : "",
+  ].join(" ");
+  return (
+    <SettingRow label={zh ? "软件更新" : "Software update"}>
+      <button
+        style={{ width: "auto", height: "auto", padding: 8 }}
+        disabled={["unsupported", "checking", "saving", "downloading"].includes(
+          state.phase,
+        )}
+        onClick={() => void window.updates.action(action)}
+      >
+        {message}
+      </button>
+    </SettingRow>
+  );
+}
 const categories = [
   "general",
   "appearance",
@@ -252,14 +314,17 @@ function CategoryContent({ category }: { category: Category }) {
       return <Shortcuts />;
     case "about":
       return (
-        <SettingRow
-          label="OmniFlow"
-          hint={zh ? "本地优先的无限画布" : "A local-first infinite canvas"}
-        >
-          <span className="version">
-            {zh ? "版本" : "Version"} {version}
-          </span>
-        </SettingRow>
+        <>
+          <SettingRow
+            label="OmniFlow"
+            hint={zh ? "本地优先的无限画布" : "A local-first infinite canvas"}
+          >
+            <span className="version">
+              {zh ? "版本" : "Version"} {version}
+            </span>
+          </SettingRow>
+          <UpdatePanel />
+        </>
       );
   }
 }

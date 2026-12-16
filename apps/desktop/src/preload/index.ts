@@ -2,6 +2,18 @@ import { contextBridge, ipcRenderer } from "electron";
 import type { WindowControls } from "../window-controls";
 import type { WorkspaceBridge } from "../workspace";
 
+import type { UpdateBridge, UpdateState } from "../updates";
+const updates: UpdateBridge = {
+  action: (name) => ipcRenderer.invoke("update:action", name),
+  subscribe(callback) {
+    const listener = (_: unknown, state: UpdateState) => callback(state);
+    ipcRenderer.on("update:state", listener);
+    return () => {
+      ipcRenderer.removeListener("update:state", listener);
+    };
+  },
+};
+contextBridge.exposeInMainWorld("updates", updates);
 const workspace: WorkspaceBridge = {
   navigate: (request) => ipcRenderer.invoke("workspace:navigate", request),
   snapshots: (id) => ipcRenderer.invoke("workspace:snapshots", id),
