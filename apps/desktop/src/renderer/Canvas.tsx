@@ -992,7 +992,7 @@ function CanvasView({ editor, session }: Props) {
         maxZoom={maxZoom}
         deleteKeyCode={null}
         nodesConnectable={false}
-        attributionPosition="bottom-left"
+        proOptions={{ hideAttribution: true }}
       >
         {pattern !== "solid" && (
           <Background

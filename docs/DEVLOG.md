@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P03 画布标识
+
+c52eee5 左下角显示 React Flow 链接。Canvas.tsx 启用 hideAttribution。同步 PROGRESS、CHANGELOG。类型和构建通过，无头模拟工作区验证标识消失且悬停可打开列表。待桌面验收，回退 revert 本提交。
+
 ## 2026-12-16 · Codex · P01/P02 列表改名
 
 ec6b8d7 上 CanvasToolbar、toolbar.css 增加每行铅笔入口。workspace、validation、workspace-store 增加 renameCanvas，复用保存事务和历史，原调用兼容。workspace.test.ts 覆盖跨画布改名、冲突、重开和撤销。类型、工作区专项、构建通过。同步 PROGRESS、CHANGELOG。未自动实测输入法，待人工确认。回退 revert 本提交。
