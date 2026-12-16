@@ -160,6 +160,9 @@ h1::before {
   margin: 0;
   padding: 2px;
 }
+.map-toggle button {
+  width: max-content;
+}
 .arrange-panel button,
 .map-toggle button {
   background: transparent;

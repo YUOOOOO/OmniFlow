@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T27 P03 小地图按钮
+
+eb9728f 构建样式复现收起小地图文字超出 46px 按钮。canvas.css 为 map-toggle 按钮按内容定宽。构建通过，Chromium 1219 无头加载构建样式和对应按钮结构，400px 宽 DPR 1 和 1.25 下中英文两态文字范围均在按钮内。同步 PROGRESS 和 CHANGELOG。未自动操作桌面，待人工复验，回退 revert 本提交。
+
 ## 2026-12-16 · Codex · T25–T27 P03/P05
 
 基于 a851567。core layers、index、groups 与主进程 validation 支持同级顺序、锁定隐藏、批量排列；Canvas、BackgroundMenu、canvas.css 接入双语菜单、工具栏和 React Flow MiniMap。新增 layer/arrange 命令由 Canvas 调用，旧数据缺省可见可编辑，历史复用节点数组顺序。同步 PRD、DESIGN、PROGRESS、CHANGELOG。layers.test.ts 与全套 Vitest 68 项、递归类型、改动 TS ESLint、构建通过。未自动实拖、数据库重开和安装包测试，待验收窄窗、地图跳转与主题。独立验收目录，回退按提交 revert 并用原工作区，旧客户端拒绝新增布尔字段。
