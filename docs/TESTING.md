@@ -1,5 +1,11 @@
 # 测试与验收计划
 
+T24-drop P05：对构建后的渲染端使用 Chromium Headless Shell 和内存工作区桥。DPR 1/1.25、画布 100%，两个展开容器分别放两张和一张 200×120 卡片。记录各框 DOMRect 相对起拖的左、上、右、下差值，在拖动 35%、75%、100% 时均应全零，卡片跟手且不保存。分别向左上越边、覆盖同组、覆盖另一组、拖出和 Esc 取消。释放时检查标题留白、24 间距、两框变化及一次保存，Ctrl+Z 还原；取消后卡片及框原位且零保存。无头验证不运行桌面弹窗脚本。
+
+T23/T24 联调：以 T23 中心网格替代旧左上角口径，34 对齐到 44。构建后在 Git Bash 执行 `OMNIFLOW_GROUP_GUIDES=1 node apps/desktop/t24.mjs`，以中英文 100%/125% 隔离窗口验证菜单边界、组框吸附、成员间距、松手清线与一次撤销。
+
+T24 P05 用本地 vitest run apps/desktop/test/groups.test.ts --exclude 'out/**' 验证分组、历史、旧数据与剪贴板。桌面构建后运行 `node apps/desktop/t24.mjs`，在临时 userData 内分别以中英文 100% 和 125% 检查右键菜单边界、建组、实际移动和缩放比例、复制撤销、解组、容器样式与命名、拖出拖回、折叠重启、撤销和聚焦居中。
+
 工程检查按顺序执行 `pnpm format:check`、`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm build` 和 `pnpm smoke`。无全局 pnpm 时用 `npx --yes pnpm@10.28.2` 替代。启动测试会自动关闭独立窗口。下方产品用例仍待执行。建议用 Vitest 验证纯逻辑与临时 SQLite 库，用 Playwright 驱动真实 Electron 窗口。原生窗口、触控板、输入法和高分屏补充手测。
 
 ## 环境和数据

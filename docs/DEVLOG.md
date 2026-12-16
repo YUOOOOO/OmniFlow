@@ -1,5 +1,61 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T23/T24 P03/P05 验收合并
+
+用户确认验收通过。将日期分支 fb5cb2b 合入 develop（9e893d2），包含 core、桌面画布、校验、测试及文档。合并仅补 PROGRESS 和 DEVLOG，用户变化已记入 CHANGELOG。验收版本已通过 66 项 Vitest、类型、改动文件 ESLint 及构建，合并核对代码树一致，未重复开窗或测试安装包。旧客户端无法读取新增布局字段，回退需按第一父提交撤销合并并恢复兼容备份。下一步按计划继续后续任务。
+
+## 2026-12-16 · Codex · T24-layout P05
+
+基于 7acbf09，groups.ts、index.ts 支持可选 layout、插入预览、换序、移出与删除补位，Canvas.tsx 提供双语菜单和插入线。网格按数量平方根向上取整定列，位置记录顺序。同步 PRD、DESIGN、ARCHITECTURE、PROGRESS、CHANGELOG。groups.test.ts 覆盖三模式，Vitest 66 项、类型、改动 TS 的 ESLint、桌面构建通过。未自动实拖及重开数据库，待人工验证插入线与混合尺寸。旧版严格校验，回退需 revert 并恢复布局启用前备份。
+
+## 2026-12-16 · Codex · T24-selection P05
+
+92873f0 框选容器与卡片时两者均被 .selected 命中，成员描边应隐藏。Canvas.tsx 标记选中容器的成员，canvas.css 排除重复描边，保留实际选区供拖动和复制。同步 DESIGN、PROGRESS、CHANGELOG。分组 Vitest、类型、ESLint、Prettier、构建通过。未自动实拖，待人工对照整框、单选和框外卡片，注意悬停仍有反馈。回退可 revert 此提交。
+
+## 2026-12-16 · Codex · T24-feedback P05
+
+基于 27232da，groups.test.ts 先复现移空 180×110、单卡收框宽 248 和外部卡片进入目标集为空。groups.ts 与 Canvas.tsx 共用默认卡片加留白的 378×196 下限。groupMove 新增可选目标集合，Canvas 预览与释放共用中心命中规则，吸附与命令调用兼容。canvas.css 临时使用主题色 26%。修复旧空框接收小卡后保存旧尺寸。同步 DESIGN、PROGRESS、CHANGELOG。Vitest 63 项、类型、改动 TS 的 ESLint、构建通过。未做桌面实拖与数据库重开，待人工确认背景对比度，回退用 git revert 本次提交。
+
+## 2026-12-15 · Codex · T24-drop P05 审查修复
+
+核对 e1eb1f6 后，groups.test.ts 复现两项：混合拖动间距 10 而非 24，小卡落入空框保存宽 180、显示宽 220。groups.ts 仅对原同组双方保留紧凑落点，落定后按显示规则校正目标框，再检查上限。两项修复均经独立复审通过。同步 DESIGN、PROGRESS、CHANGELOG。
+
+系统临时盘满时一次 Vitest 未执行，改用 D 盘临时目录。最终类型、ESLint、Prettier、构建、Vitest 排除 **/out/**（10 文件 62 项）通过。无头双 DPR 复测前述五场景，另测跨框靠边释放目标右 +80、下 +144，整组平移 (20,140) 成员等距，均可一次撤销。未做弹窗自动化和真实数据库重开，待桌面人工验收。回退按逆序 revert 本次修复及 e1eb1f6。
+
+## 2026-12-15 · Codex · T24-drop P05 容器松手结算
+
+基于 477318d。groups.test.ts 先复现 4 项失败：预览框 548×196 变为 570×284、跨框提前改归属、同组松手仍重叠。groups.ts 分离位移与落点处理，按起拖显示框批量判定，再避让、扩缩。Canvas.tsx 固定测量快照，和 canvas.css 一起移除提前高亮。首次专项发现旧布局吸附横移 4，改为同组无重叠保留落点。同步 DESIGN、ARCHITECTURE、TESTING、PROGRESS、CHANGELOG。
+
+类型、构建、Vitest 排除 **/out/**（10 文件 60 项）通过。Chromium Headless Shell 1219 映射构建资源、模拟工作区，DPR 1 和 1.25 一致。左上拖时四边差（左上右下，CSS px）由 (−32,−74,0,0) 变为全零；五种手势各采三帧，两框始终全零。松手后才扩 (−32,−74,0,0)，上留白 52，距标题 18。同组间距 24，跨框源左 +300、目标下 +144，真拖出源左 +300。释放保存一次，Ctrl+Z 恢复；Esc 零写入。未运行弹窗自动化或真实数据库重启，待人工桌面验收。回退可 revert 本次提交，不涉及数据迁移。
+
+## 2026-12-15 · Developer · T24 P05 标题留白
+
+基于 ee33e6f。groups.test.ts 复现组内上移和拖入预览顶部 −36，调整大小 −38；旧框显示补齐后吸附到 y=−132 仍误脱组。groups.ts、index.ts、Canvas.tsx 复用成员外缘，按手势前边界判归属，扩框与操作一起撤销，重开仅投影。同步 DESIGN、PROGRESS、CHANGELOG。
+
+类型、构建、变更代码 ESLint、Vitest 排除 **/out/** 59 项通过。Chromium Headless Shell 首次 file 加载超时，改为本地映射构建资源、模拟工作区桥。DPR 1/1.25 下 330×115 卡片重开、上拖 70、释放，顶部均 52.25 CSS px，标题交叠均 0。组缩放为几何断言；未跑弹窗脚本或真实数据库重启，待人工桌面复验。
+
+## 2026-12-15 · Developer · T24 P05 容器拖出收框
+
+基于 7d4b082，groups.test.ts 对角拖出红测实得 848×396，应为 248×196。groups.ts 原先只扩框，现复用建组边界，吸附、归属、避让完成后一次收框。单测覆盖负坐标、批量移空、跨框、实测多成员和撤销重做。同步 PROGRESS、DESIGN、CHANGELOG。
+
+t24.mjs 隔离实拖同一张 T24 卡，中英文 100%/125% 各三轮，每轮均 543×330 → 378×191，重启框一致。视口 CSS 中心（取一位小数）：100% 常驻 (400,300)，拖入 (565,439) → 拖出 (689,544)；125% 常驻 (400.8,300.9)，拖入 (565.8,439.9) → 拖出 (690.8,545.9)。测试落点避开窗口边缘平移。pnpm -r typecheck、pnpm build、Vitest 排除 **/out/** 55 项、T23、T24、联动通过。smoke Electron 启动 20 秒超时；用户要求停止开窗，未重试、未启动验收版。待人工复验，未压测大批量。
+
+## 2026-12-15 · Codex · T24 P05 容器避让返修
+
+2e72d79 上 groups.test.ts 先复现 c 落到 a 中心后纵距 0（应为 144）。core groups.ts、index.ts 和 Canvas.tsx 在吸附后单次 move 传可选 measured，原调用兼容，预览不布局，未改历史格式。批量先判归属再逐个占位。t24.mjs 隔离实拖两次，100% 框 548×330 到 548×469，125% 宽 549，高度同前，交叠均 0；重启后等待布局稳定，一步撤销恢复框和节点，折叠验证归属。pnpm -r typecheck、pnpm build、Vitest 排除 **/out/**（52 项）、T23/T24 中英文双比例通过。同步 PROGRESS、DESIGN、CHANGELOG。向上扩框可超出视口，未压测密集大批量，待人工复验。
+
+## 2026-12-15 · Developer · T23/T24 P03/P05 联调
+
+22e9d23 合并 9ac2766。Canvas 展开刚性移动集合后交给 smartGuides 统一修正，预览和单次提交用相同位置。隐藏目标单测先失败后修复。smoke 按名称定位网格开关，按 T23 中心网格断言。t24.mjs 新增独立联动模式；原容器拖出 245 实际 249，改测吸附边界与拖回中心。类型、50 项单测、构建、smoke、T23 与联动专项通过，T24 中英文 100%/125% 及改动脚本 ESLint 复测通过。同步 TESTING、PROGRESS 和 CHANGELOG。未测安装包及物理高分屏，下一步独立窗口人工验收。回退前备份工作区，按第一父提交回退合并并恢复兼容备份。
+
+## 2026-12-15 · Developer · T24 P05 节点分组
+
+基线 9e893d2。先登记并复现 groups.test.ts 三项失败。core 的 groups.ts、index.ts 处理单层组和整体命令，desktop 的 validation、nodeClipboard、Canvas、BackgroundMenu 和 canvas.css 接入历史校验、独立 ID、拖动预览和双语菜单。同步进度、设计、架构、测试计划与 CHANGELOG。
+
+真实 Electron t24.mjs 发现组宽增加 50 时子项从 330 放大到约 536。固定手势开始时的测量值后通过精确倍率断言。拖回用例避开窗口底部并断言实际位移。非法历史样本改为 unknown 后类型检查通过。Vitest 排除 out/**，9 文件 43 项通过。改动脚本 ESLint、离线 pnpm 递归类型和 electron-vite build 通过。T24 和 T22 均在临时配置下通过中英文 100% 与 125%。
+
+仅单层，背景和边框各两档。未合入 T23 或测试另一工作树，下一步联调 groupMove。未测安装包和真实高分屏。回退前备份工作区，旧应用无法读取带组字段的历史，需配套恢复升级前备份。
+
 ## 2026-12-15 · Developer · T21/T22 P04 选中交互返修
 
 基线 da5e776，T21 先测单击，操作栏和手柄各 1 个，预期均为 0。Canvas.tsx 原先按选中状态挂载两者。移除操作栏和 canvas.css 对应样式，BackgroundMenu.tsx 提供双语尺寸命令。多选时仅进入调整才单选目标。模式随画布卸载销毁，尺寸仍走原历史命令。同步 DESIGN、PROGRESS 和 CHANGELOG。
@@ -158,3 +214,9 @@ Alma 与开发成员在 apps/desktop 增加五类全局偏好与当前画布背�
 ## 2026-12-15 · T20–T22 用户验收通过
 
 用户确认 6110592 通过。Alma 将 develop 从 3edb7e3 快进至验收版本。仅补记 PROGRESS 和 DEVLOG，沿用 40 项单测、窗口回归及中英文 100% 和 125% 菜单专项结果，未重复运行。
+
+## 2026-12-15 · Developer · T23 P03 智能吸附
+
+- desktop 的 Canvas、smartGuides、preferences 和 Settings 接入中心坐标吸附与双语开关。组拖动可传全体节点、完整移动集合的原始世界坐标及缩放给 alignDrag。由同一处处理网格，避免二次取整。同步 DESIGN、PROGRESS 和 CHANGELOG。
+- 离线冻结安装、46 项单测（含 smartGuides.test.ts 的缩放边界、多选和网格）、类型、生产构建和变更代码 ESLint 通过。隔离 t23.mjs 中英文各测 100% 和 125%，中心吸附、Esc、松手清线、一次撤销、关闭吸附和设置窄窗通过。实际内容区分别为 320×200 和 322×202。
+- 未跑全量 smoke，多选由单测覆盖。逐帧扫描节点，大画布性能待测。集成时复验组拖动，回退本提交即可，无文档数据迁移。

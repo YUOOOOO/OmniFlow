@@ -1,3 +1,4 @@
+import { alignDrag, type Guides } from "./smartGuides";
 import { minZoom, maxZoom, parseZoom } from "./zoom";
 import { useLayoutEffect, useState, useRef, type PointerEvent } from "react";
 import {
@@ -9,6 +10,58 @@ import {
 import { viewportMemory } from "./viewport";
 import type { Editor } from "./Workspace";
 import type { Session } from "../workspace";
+function GuideOverlay({
+  guides,
+  lines,
+}: {
+  guides: Guides;
+  lines: Map<string, InsertLine>;
+}) {
+  const { x, y, zoom } = useViewport();
+  return (
+    <svg
+      aria-hidden="true"
+      style={{
+        position: "absolute",
+        inset: 0,
+        width: "100%",
+        height: "100%",
+        pointerEvents: "none",
+        zIndex: 4,
+        stroke: "var(--focus)",
+      }}
+    >
+      {guides.x !== undefined && (
+        <line
+          className="smart-guide"
+          x1={x + zoom * guides.x}
+          x2={x + zoom * guides.x}
+          y2="100%"
+        />
+      )}
+      {guides.y !== undefined && (
+        <line
+          className="smart-guide"
+          y1={y + zoom * guides.y}
+          y2={y + zoom * guides.y}
+          x2="100%"
+        />
+      )}
+      {Array.from(lines, ([id, line]) => (
+        <line
+          key={id}
+          strokeWidth={3}
+          strokeLinecap="round"
+          x1={x + zoom * line.x1}
+          x2={x + zoom * line.x2}
+          y1={y + zoom * line.y1}
+          y2={y + zoom * line.y2}
+        />
+      ))}
+    </svg>
+  );
+}
+
 type Props = { editor: Editor; session: Session };
 import { commands, useCommands, type Tool } from "./commands";
 import {
@@ -23,7 +76,16 @@ import {
   type Node,
   type NodeProps,
 } from "@xyflow/react";
-import type { Point } from "@omniflow/core";
+import {
+  paddedContainers,
+  containerMinimum,
+  type InsertLine,
+  groupMove,
+  scaleGroup,
+  groupSelection,
+  type Group,
+  type Point,
+} from "@omniflow/core";
 import "@xyflow/react/dist/style.css";
 import "./canvas.css";
 import { CanvasToolbar } from "./CanvasToolbar";
@@ -58,6 +120,8 @@ type SizePreview = {
 };
 type Note = Node<
   {
+    group?: Group;
+    drop?: boolean;
     text: string;
     width?: number;
     height?: number;
@@ -96,14 +160,14 @@ function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
     const width = Math.min(
       16384,
       Math.max(
-        180,
+        data.group?.kind === "container" ? containerMinimum.width : 180,
         Math.round(origin.width + (event.clientX - origin.x) / origin.zoom),
       ),
     );
     const height = Math.min(
       16384,
       Math.max(
-        110,
+        data.group?.kind === "container" ? containerMinimum.height : 110,
         Math.round(origin.height + (event.clientY - origin.y) / origin.zoom),
       ),
     );
@@ -155,6 +219,48 @@ function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
 }
 function NoteView({ data, id, selected }: NodeProps<Note>) {
   const labels = useLabels();
+  const { zh } = usePreferences();
+  if (data.group)
+    return (
+      <div
+        className={
+          "group-frame " + data.group.background + (data.drop ? " drop" : "")
+        }
+        style={{
+          width: data.group.collapsed ? 220 : data.width,
+          height: data.group.collapsed ? 44 : data.height,
+          borderStyle: data.group.border,
+        }}
+      >
+        {data.editing ? (
+          <input
+            className="nodrag nopan nokey"
+            aria-label={zh ? "容器名称" : "Container name"}
+            autoFocus
+            maxLength={256}
+            defaultValue={data.text}
+            onFocus={(e) => e.target.select()}
+            onBlur={(e) =>
+              data.commit(e.target.value.trim() || data.text, true)
+            }
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Escape") e.currentTarget.value = data.text;
+              if (e.key === "Escape" || e.key === "Enter")
+                e.currentTarget.blur();
+            }}
+          />
+        ) : (
+          <div className="group-title" title={data.text}>
+            {data.text}
+          </div>
+        )}
+        {selected && data.resizing && !data.group.collapsed && (
+          <SizeControls id={id} data={data} />
+        )}
+      </div>
+    );
   return (
     <div
       className="note"
@@ -316,19 +422,75 @@ function CanvasView({ editor, session }: Props) {
     setTool("select");
   }
 
-  const [preview, setPreview] = useState<Map<string, Point>>();
   const [measured, setMeasured] = useState(new Map<string, Note["measured"]>());
+  // ResizeObserver replaces this map. Keep the first sample through the release batch.
+  const [preview, setPreview] = useState<{
+    measured: typeof measured;
+    positions: Map<string, Point>;
+    guides: Guides;
+  }>();
+  const drag = useRef<typeof measured | "cancelled" | undefined>(undefined);
+  useLayoutEffect(() => {
+    function cancel() {
+      if (!drag.current || drag.current === "cancelled") return;
+      drag.current = "cancelled";
+      setPreview(undefined);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape") cancel();
+    }
+    window.addEventListener("keydown", escape, true);
+    window.addEventListener("pointercancel", cancel, true);
+    window.addEventListener("blur", cancel);
+    return () => {
+      window.removeEventListener("keydown", escape, true);
+      window.removeEventListener("pointercancel", cancel, true);
+      window.removeEventListener("blur", cancel);
+    };
+  }, []);
   const [selected, setSelected] = useState(new Set<string>());
   const [editing, setEditing] = useState<string>();
   const [tool, setTool] = useState<Tool>("select");
-  const actions = useRef({ selected, nodes: history.current.nodes });
+  function createGroup(kind: Group["kind"]) {
+    const ids = new Set(
+      history.current.nodes.filter((n) => selected.has(n.id)).map((n) => n.id),
+    );
+    if (
+      ids.size < (kind === "ordinary" ? 2 : 1) ||
+      history.current.nodes.some((n) => ids.has(n.id) && (n.group || n.groupId))
+    )
+      return;
+    const id = crypto.randomUUID();
+    dispatch({
+      type: "group",
+      kind,
+      id,
+      ids,
+      measured,
+      text:
+        kind === "ordinary"
+          ? zh
+            ? "普通组"
+            : "Group"
+          : zh
+            ? "容器组"
+            : "Container",
+    });
+    setSelected(new Set([id]));
+  }
+  const actions = useRef({
+    selected,
+    nodes: history.current.nodes,
+    createGroup,
+  });
   useLayoutEffect(() => {
-    actions.current = { selected, nodes: history.current.nodes };
-  }, [selected, history.current.nodes]);
+    actions.current = { selected, nodes: history.current.nodes, createGroup };
+  });
   useLayoutEffect(() => {
     function change(mode: "copy" | "cut" | "delete") {
       const { nodes, selected } = actions.current;
-      const batch = nodes.filter((node) => selected.has(node.id));
+      const ids = groupSelection(nodes, selected);
+      const batch = nodes.filter((node) => ids.has(node.id));
       if (!batch.length) return;
       if (mode !== "delete") copyNodes(batch);
       if (mode !== "copy") {
@@ -341,11 +503,20 @@ function CanvasView({ editor, session }: Props) {
       const nodes = pasteNodes();
       if (!nodes.length) return;
       dispatch({ type: "paste", nodes });
-      setSelected(new Set(nodes.map((node) => node.id)));
+      setSelected(
+        new Set(nodes.filter((n) => !n.groupId).map((node) => node.id)),
+      );
       setEditing(undefined);
       setTool("select");
     }
     const dispose = [
+      commands.register({
+        id: "group",
+        name: { zh: "普通组", en: "Group" },
+        category: "edit",
+        defaults: ["Ctrl+G"],
+        run: () => actions.current.createGroup("ordinary"),
+      }),
       commands.register({
         id: "copy",
         name: { zh: "复制节点", en: "Copy nodes" },
@@ -380,10 +551,13 @@ function CanvasView({ editor, session }: Props) {
       dispose.forEach((remove) => remove());
     };
   }, [dispatch]);
+  // ResizeObserver reports preview dimensions. Keep the original map until release.
+  const [baseline, setBaseline] = useState<typeof measured>();
   const [size, setSize] = useState<SizePreview>();
   const [resizing, setResizing] = useState<string>();
   function exitResize() {
     setResizing(undefined);
+    setBaseline(undefined);
     setSize(undefined);
   }
   useLayoutEffect(() => {
@@ -404,39 +578,159 @@ function CanvasView({ editor, session }: Props) {
     return () => window.removeEventListener("keydown", escape, true);
   }, [resizing, editing, selected, history.current.nodes]);
   const dragging = !!preview || !!size;
-  const notes: Note[] = history.current.nodes.map(
-    ({ id, text, position, width, height }) => ({
+  const geometry = preview?.measured ?? baseline ?? measured;
+  const source = paddedContainers(history.current.nodes, geometry);
+  const frame = size && source.find((n) => n.id === size.id && n.group);
+  const lines = new Map<string, InsertLine>();
+  const dropTargets = new Set<string>();
+  const displayed = frame
+    ? scaleGroup(
+        source,
+        frame,
+        size.width,
+        size.height,
+        size.position,
+        baseline ?? measured,
+      )
+    : size
+      ? paddedContainers(
+          source.map((n) => (n.id === size.id ? { ...n, ...size } : n)),
+          baseline ?? measured,
+        )
+      : preview
+        ? groupMove(
+            source,
+            preview.positions,
+            geometry,
+            true,
+            dropTargets,
+            lines,
+          )
+        : source;
+  const collapsed = new Set(
+    source.filter((n) => n.group?.collapsed).map((n) => n.id),
+  );
+  const selectedContainers = new Set(
+    source
+      .filter((n) => n.group?.kind === "container" && selected.has(n.id))
+      .map((n) => n.id),
+  );
+  const notes: Note[] = displayed
+    .filter((n) => !n.groupId || !collapsed.has(n.groupId))
+    .map(({ id, text, position, width, height, group, groupId }) => ({
+      zIndex: group ? 0 : 2000,
       id,
       type: "note",
       selected: selected.has(id),
-      measured: measured.get(id),
-      position:
-        size?.id === id ? size.position : (preview?.get(id) ?? position),
+      className:
+        groupId && selectedContainers.has(groupId)
+          ? "in-selected-container"
+          : undefined,
+      measured: (preview?.measured ?? measured).get(id),
+      position,
       data: {
+        group,
+        drop: dropTargets.has(id),
         text,
         position,
-        width: size?.id === id ? size.width : width,
-        height: size?.id === id ? size.height : height,
-        preview: setSize,
-        resize: (value) => dispatch({ type: "resize", id, ...value }),
+        width,
+        height,
+        preview: (value) => {
+          setBaseline((previous) =>
+            value ? (previous ?? measured) : undefined,
+          );
+          setSize(value);
+        },
+        resize: (value) =>
+          dispatch({
+            type: "resize",
+            id,
+            measured: baseline ?? measured,
+            ...value,
+          }),
         resizing: resizing === id,
         editing: editing === id && measured.has(id),
         edit: () => setEditing(id),
         commit: (text, finished) => {
-          editor.edit(id, text, finished);
+          if (group) dispatch({ type: "edit", id, text });
+          else editor.edit(id, text, finished);
           if (finished) setEditing(undefined);
         },
       },
-    }),
-  );
+    }));
   const target = notes.find((node) => node.id === menu?.nodeId);
+  const group = target?.data.group;
+  const canGroup =
+    target &&
+    !group &&
+    source.every((n) => !selected.has(n.id) || (!n.group && !n.groupId));
+  const options: { label: string; run: () => void }[] = [];
+  function option(c: string, e: string, run: () => void) {
+    options.push({ label: zh ? c : e, run });
+  }
+  if (canGroup) {
+    if (selected.size >= 2)
+      option("普通组", "Group", () => createGroup("ordinary"));
+    option("创建容器组", "Create container", () => createGroup("container"));
+  }
+  if (target && group) {
+    const id = target.id;
+    function configure(patch: Partial<Omit<Group, "kind">>) {
+      exitResize();
+      setSelected(new Set([id]));
+      dispatch({ type: "configure", id, patch, measured });
+    }
+    if (group.kind === "container") {
+      option("重命名", "Rename", () => setEditing(id));
+      for (const [layout, cn, en] of [
+        ["free", "自由布局", "Free layout"],
+        ["vertical", "纵向排列", "Vertical"],
+        ["horizontal", "横向排列", "Horizontal"],
+        ["grid", "网格排列", "Grid"],
+      ] as const) {
+        const active = (group.layout ?? "free") === layout;
+        const mark = active ? "✓ " : "";
+        option(mark + cn, mark + en, () => {
+          if (!active) configure({ layout });
+        });
+      }
+      const tinted = group.background === "tinted",
+        solid = group.border === "solid";
+      option(
+        tinted ? "透明背景" : "主题背景",
+        tinted ? "Clear background" : "Tint background",
+        () => configure({ background: tinted ? "clear" : "tinted" }),
+      );
+      option(
+        solid ? "虚线边框" : "实线边框",
+        solid ? "Dashed border" : "Solid border",
+        () => configure({ border: solid ? "dashed" : "solid" }),
+      );
+      option(
+        group.collapsed ? "展开" : "折叠",
+        group.collapsed ? "Expand" : "Collapse",
+        () => configure({ collapsed: !group.collapsed }),
+      );
+      option("聚焦", "Focus", () => {
+        setSelected(new Set([id]));
+        void flow.fitView({ nodes: [{ id }], padding: 0.15, maxZoom: 1.5 });
+      });
+    }
+    option("解组", "Ungroup", () => {
+      dispatch({ type: "ungroup", id });
+      setSelected(
+        new Set(source.filter((n) => n.groupId === id).map((n) => n.id)),
+      );
+    });
+  }
   return (
     <>
       <ReactFlow<Note>
-        snapToGrid={preferences.snap}
+        snapToGrid={false}
         snapGrid={[22, 22]}
         paneDragThreshold={3}
         onPointerDownCapture={(event) => {
+          drag.current = undefined;
           if (
             resizing &&
             event.target instanceof Element &&
@@ -506,8 +800,56 @@ function CanvasView({ editor, session }: Props) {
           }
           // React Flow emits the entire selection again on release. Only that batch enters history.
           if (positions.size) {
-            setPreview(moving ? positions : undefined);
-            if (!moving) dispatch({ type: "move", positions });
+            if (drag.current === "cancelled") {
+              if (!moving) drag.current = undefined;
+              return;
+            }
+            if (moving) drag.current ??= measured;
+            const sizes = drag.current ?? measured;
+            // Expand rigid moves before measuring bounds. Keep direct IDs first for grid anchoring.
+            const expanded = new Map(positions);
+            if (drag.current) {
+              const moved = groupMove(source, positions, sizes, true);
+              const frames = new Set<string>();
+              for (const node of source) {
+                if (!positions.has(node.id)) continue;
+                if (node.group) frames.add(node.id);
+                else if (
+                  node.groupId &&
+                  source.some(
+                    (frame) =>
+                      frame.id === node.groupId &&
+                      frame.group?.kind === "ordinary",
+                  )
+                )
+                  frames.add(node.groupId);
+              }
+              for (const node of moved) {
+                if (
+                  frames.has(node.groupId ?? node.id) &&
+                  (!node.groupId || !collapsed.has(node.groupId))
+                )
+                  expanded.set(node.id, node.position);
+              }
+            }
+            const result = drag.current
+              ? alignDrag(
+                  notes,
+                  expanded,
+                  flow.getZoom(),
+                  preferences.smartGuides,
+                  preferences.snap,
+                )
+              : { positions, guides: {} };
+            setPreview(moving ? { ...result, measured: sizes } : undefined);
+            if (!moving) {
+              drag.current = undefined;
+              dispatch({
+                type: "move",
+                positions: result.positions,
+                measured: sizes,
+              });
+            }
           }
         }}
         onPaneClick={(event) => {
@@ -543,6 +885,7 @@ function CanvasView({ editor, session }: Props) {
             color="var(--dot)"
           />
         )}
+        {preview && <GuideOverlay guides={preview.guides} lines={lines} />}
         <ZoomPanel />
         <CanvasToolbar
           navigate={editor.navigate}
@@ -557,6 +900,9 @@ function CanvasView({ editor, session }: Props) {
       </ReactFlow>
       {menu && (
         <BackgroundMenu
+          options={options}
+          frame={!!group}
+          collapsed={group?.collapsed}
           canPaste={hasClipboard()}
           onEditAction={(action, point) => {
             if (action === "paste")
