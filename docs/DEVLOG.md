@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · P11/T35/P17
+
+基于 ad2fd75，核查 Cate bf56e4c 及 MIT。core 清单和桌面 appViews、AppWindow 接管窗口展示与按需加载，Canvas、Applications、commands、MarkdownNote 及样式同步。笔记以首行作为标题。格式、lint、类型、75 项测试和源码构建通过。Edge 无头模拟工作区验证双击创建、右键调整、撤销、专注与正文 Esc、最小化、同一编辑器保留、刷新、多实例与复制粘贴。未测原生输入法、真实第二种窗口应用与原生嵌入视图。下一步用第二种应用验收，回退 ad2fd75 可直接读原数据。
+
 ## 2026-12-16 · Codex · P12/P11/P17 Markdown 笔记
 
 基于 e70bd83 核对 Cate bf56e4c，更新桌面依赖、锁文件、MIT 声明、MarkdownNote、Canvas 与样式。复用范围见 REUSE。编辑、分栏、预览共用节点 text。格式、静态检查、类型、75 项测试和 build 通过。Edge 无头模拟工作区验证加粗、标题、表格、任务列表、代码块、专注、刷新读回和右键调整尺寸。原生输入法及剪贴板待验，文件服务待接入。回退 e70bd83 可直接编辑 Markdown 源文。

@@ -1,0 +1,145 @@
+import { Component, Suspense, useRef, useState, type ReactNode } from "react";
+import { appView, type WindowApp, type AppViewProps } from "./appViews";
+import { usePreferences } from "./preferences";
+
+class ViewBoundary extends Component<{ children: ReactNode; message: string }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? (
+      <p role="alert">{this.props.message}</p>
+    ) : (
+      this.props.children
+    );
+  }
+}
+
+type WindowProps = Omit<AppViewProps, "focused" | "visible"> & {
+  app: WindowApp;
+  width?: number;
+  height?: number;
+  exitResize: () => void;
+  resizeHandle: ReactNode;
+};
+export function AppWindow({
+  app,
+  width,
+  height,
+  exitResize,
+  resizeHandle,
+  ...props
+}: WindowProps) {
+  const { zh } = usePreferences();
+  const { View, icon, title } = appView(app);
+  const label = zh ? app.zh : app.en;
+  const name = title(props.text) || label;
+  const [mini, setMini] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const restore = zh ? "还原" : "Restore";
+  const focus = zh ? "专注" : "Focus";
+  const minimize = zh ? "最小化" : "Minimize";
+  function toggleFocus() {
+    exitResize();
+    const el = dialog.current!;
+    if (el.matches(":modal")) el.close();
+    else {
+      el.open = false;
+      el.showModal();
+      setFocused(true);
+    }
+  }
+  const collapsed = mini && !focused;
+  return (
+    <div
+      className="note app-window"
+      style={{
+        width: width ?? app.defaultSize.width,
+        height: mini ? 44 : (height ?? app.defaultSize.height),
+      }}
+    >
+      {/* Keep one mounted view while promoting the frame to the modal top layer. */}
+      <dialog
+        open
+        ref={dialog}
+        className="app-frame"
+        aria-label={name}
+        onCancel={(event) => {
+          if (!focused) event.preventDefault();
+        }}
+        onClose={(event) => {
+          event.currentTarget.open = true;
+          setFocused(false);
+        }}
+        onMouseDown={(e) => {
+          if (focused) e.stopPropagation();
+        }}
+        onContextMenu={(e) => {
+          if (focused) e.stopPropagation();
+        }}
+      >
+        <header onDoubleClick={toggleFocus}>
+          <span aria-hidden="true" title={label}>
+            {icon}
+          </span>
+          <b title={name}>{name}</b>
+          {collapsed && (
+            <small>
+              {props.locked
+                ? zh
+                  ? "只读"
+                  : "Read only"
+                : zh
+                  ? "已最小化"
+                  : "Minimized"}
+            </small>
+          )}
+          {!focused && (
+            <button
+              className="nodrag"
+              aria-label={mini ? restore : minimize}
+              title={mini ? restore : minimize}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onClick={() => {
+                exitResize();
+                setMini(!mini);
+              }}
+            >
+              {mini ? "＋" : "−"}
+            </button>
+          )}
+          <button
+            className="nodrag"
+            aria-label={focused ? restore : focus}
+            title={focused ? restore : focus}
+            onDoubleClick={(e) => e.stopPropagation()}
+            onClick={toggleFocus}
+          >
+            {focused ? restore : "⛶"}
+          </button>
+        </header>
+        <div
+          hidden={collapsed}
+          className="app-content nodrag nopan nowheel nokey"
+          onFocusCapture={exitResize}
+          onPointerDown={exitResize}
+        >
+          <ViewBoundary
+            message={zh ? "应用内容加载失败" : "Could not load this app"}
+          >
+            <Suspense
+              fallback={
+                <span role="status">{zh ? "加载中…" : "Loading…"}</span>
+              }
+            >
+              <View {...props} visible={!collapsed} focused={focused} />
+            </Suspense>
+          </ViewBoundary>
+        </div>
+      </dialog>
+      {!mini && !focused && resizeHandle}
+    </div>
+  );
+}

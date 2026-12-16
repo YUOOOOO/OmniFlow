@@ -23,7 +23,21 @@ export * from "./commands";
 export type Point = Readonly<{ x: number; y: number }>;
 export const applications = [
   { id: "input", zh: "输入", en: "Input", version: 1, window: false },
-  { id: "notes", zh: "笔记", en: "Notes", version: 1, window: true },
+  {
+    id: "notes",
+    zh: "笔记",
+    en: "Notes",
+    version: 1,
+    window: true,
+    defaultSize: { width: 380, height: 260 },
+    minimumSize: { width: 180, height: 110 },
+    shortcut: {
+      id: "createNote",
+      zh: "新建笔记",
+      en: "New note",
+      key: "Ctrl+Alt+N",
+    },
+  },
 ] as const;
 export type Application = (typeof applications)[number];
 export type AppInstance = Readonly<{
@@ -47,8 +61,7 @@ export function createInstance(
     ? {
         ...base,
         app: { type: app.id, version: app.version },
-        width: 380,
-        height: 260,
+        ...app.defaultSize,
       }
     : base;
 }

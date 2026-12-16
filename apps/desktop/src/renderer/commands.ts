@@ -156,7 +156,7 @@ export function useCanvasCommands(
         dragging ||
         event.getModifierState("AltGraph") ||
         document.querySelector(
-          "dialog[open], :popover-open, .workspace-view[inert]",
+          "dialog:modal, :popover-open, .workspace-view[inert]",
         ) ||
         event
           .composedPath()

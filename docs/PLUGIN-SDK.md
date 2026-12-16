@@ -1,5 +1,9 @@
 # 插件开发约定 · 接口草案
 
+## P11 窗口接入
+
+core 内置清单声明 window、defaultSize、minimumSize 和创建快捷键。桌面 appViews.ts 按应用 ID 注册延迟加载视图、图标、标题及启用规则。Canvas 传入实例和提交回调，AppWindow 管理标题栏、最小化、专注、尺寸入口与错误隔离。视图按 AppViewProps 读取实例 ID、原始实例、正文、锁定、可见性与专注状态，正文经 commit 提交。切换窗口模式保留同一视图。切换画布仍会卸载视图，长任务由独立服务持有。旧输入与笔记沿用现有存储格式。
+
 T35 首批由 core 的 applications 声明输入与笔记。旧文本继续使用原字段，组按 group 识别。笔记通过 createInstance 创建，app.type 为 notes、app.version 为 1，正文沿用 text。未知类型和版本由 applicationFor 返回 undefined，画布显示占位。降级前另存新版工作区并恢复旧备份。
 
 ## P17 输入应用兼容（0.2 规划）

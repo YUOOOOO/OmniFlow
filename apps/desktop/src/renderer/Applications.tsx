@@ -1,6 +1,7 @@
 import { useState, useRef, useLayoutEffect } from "react";
 import { applications, type Application, type Point } from "@omniflow/core";
 import { usePreferences } from "./preferences";
+import { appEnabled } from "./appViews";
 function useCatalog() {
   const { zh, preferences } = usePreferences();
   const [query, setQuery] = useState("");
@@ -25,7 +26,7 @@ function useCatalog() {
     search,
     source,
     zh,
-    enabled: (a: Application) => !a.window || preferences.notesEnabled,
+    enabled: (a: Application) => appEnabled(a, preferences),
   };
 }
 export function AppCenter() {
@@ -55,7 +56,7 @@ export function AppCenter() {
             <b>{zh ? app.zh : app.en}</b>
             <p>{source} · OmniFlow · v1.0</p>
             <p>{zh ? "权限：仅当前节点内容" : "Access: this node only"}</p>
-            {app.window && (
+            {app.id === "notes" && (
               <label>
                 <input
                   type="checkbox"
@@ -66,7 +67,7 @@ export function AppCenter() {
               </label>
             )}
           </div>
-          {app.window ? (
+          {app.id === "notes" ? (
             <button
               role="switch"
               aria-label={zh ? "启用笔记" : "Enable Notes"}

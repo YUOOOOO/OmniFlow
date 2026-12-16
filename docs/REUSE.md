@@ -1,5 +1,9 @@
 # 复用清单
 
+## P11 Cate 窗口宿主
+
+[0-AI-UG/cate bf56e4c](https://github.com/0-AI-UG/cate/tree/bf56e4c/src/shells/desktop/ui/client/host) MIT。桌面 appViews.ts 适配 views.ts 的按类型懒加载，AppWindow.tsx 采用 PanelHost.tsx 的单实例异常隔离设计。PanelTitle 与 PersistentPanelHost 依赖 Cate 的工作树装饰、文档、会话及原生视图定位服务，OmniFlow 使用本地标题、React Flow 几何和原命令历史。参考 PanelHost.test.tsx 的实例隔离场景。许可随 Cate-LICENSE.txt 分发。
+
 ## P12 Cate Markdown
 
 [0-AI-UG/cate 2.2.0-beta.6 · bf56e4c](https://github.com/0-AI-UG/cate/tree/bf56e4c/src/shells/desktop/ui/panels/editor) 的 MarkdownPreview.tsx、MarkdownCodeBlock.tsx 适配到桌面 MarkdownNote.tsx。MIT 版权与许可随 Cate-LICENSE.txt 分发。沿用 react-markdown 10.1.0 解析及 remark-gfm 4.0.1 表格、任务列表等扩展，均为 MIT。替换解析器需重验表格、代码、链接及原始 HTML 处理。正文使用现有文本命令，预览链接显示目标，图片显示替代文本。文件服务待接入。

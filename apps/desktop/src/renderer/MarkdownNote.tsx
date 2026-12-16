@@ -1,3 +1,4 @@
+import type { AppViewProps } from "./appViews";
 import {
   memo,
   useDeferredValue,
@@ -10,7 +11,7 @@ import remarkGfm from "remark-gfm";
 import { usePreferences } from "./preferences";
 import "./markdown.css";
 
-export type NoteMode = "edit" | "split" | "preview";
+type NoteMode = "edit" | "split" | "preview";
 const modes = [
   ["edit", "编辑", "Edit"],
   ["split", "分栏", "Split"],
@@ -78,22 +79,9 @@ const Preview = memo(function Preview({ text }: { text: string }) {
   );
 });
 
-export function MarkdownNote({
-  mode,
-  setMode,
-  text,
-  locked,
-  commit,
-  exitResize,
-}: {
-  mode: NoteMode;
-  setMode: (mode: NoteMode) => void;
-  text: string;
-  locked: boolean;
-  commit: (text: string, finished: boolean) => void;
-  exitResize: () => void;
-}) {
-  const { zh } = usePreferences();
+export default function MarkdownNote({ text, locked, commit }: AppViewProps) {
+  const { zh, preferences } = usePreferences();
+  const [mode, setMode] = useState<NoteMode>("edit");
   const editor = useRef<HTMLTextAreaElement>(null);
   const preview = useDeferredValue(text);
   function format(index: number) {
@@ -124,11 +112,7 @@ export function MarkdownNote({
     );
   }
   return (
-    <div
-      className="md-note nodrag nopan nowheel nokey"
-      onFocusCapture={exitResize}
-      onPointerDown={exitResize}
-    >
+    <div className="md-note" data-lines={preferences.noteLines}>
       <div className="md-bar">
         {modes.map(([id, cn, en]) => (
           <button
@@ -169,10 +153,7 @@ export function MarkdownNote({
               e.stopPropagation();
               if (e.nativeEvent.isComposing) return;
               if (e.key === "Escape") {
-                e.preventDefault();
-                const dialog = e.currentTarget.closest("dialog");
-                if (dialog) dialog.close();
-                else e.currentTarget.blur();
+                e.currentTarget.blur();
               }
               if (
                 (e.ctrlKey || e.metaKey) &&

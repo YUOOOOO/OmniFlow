@@ -1,4 +1,5 @@
-import { MarkdownNote, type NoteMode } from "./MarkdownNote";
+import { AppWindow } from "./AppWindow";
+import { appEnabled } from "./appViews";
 import { WorkspaceSearch } from "./Navigation";
 import { alignDrag, type Guides } from "./smartGuides";
 import { minZoom, maxZoom, parseZoom } from "./zoom";
@@ -132,7 +133,7 @@ type SizePreview = {
   height: number;
   position: Point;
 };
-type Note = Node<
+type CanvasNode = Node<
   {
     app?: AppInstance;
     locked: boolean;
@@ -153,7 +154,10 @@ type Note = Node<
   "note"
 >;
 
-function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
+function SizeControls({
+  id,
+  data,
+}: Pick<NodeProps<CanvasNode>, "id" | "data">) {
   const { zh } = usePreferences();
   const { zoom } = useViewport();
   const start = useRef<{
@@ -174,17 +178,23 @@ function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
   function update(event: PointerEvent<HTMLButtonElement>, finish: boolean) {
     const origin = start.current;
     if (!origin || event.pointerId !== origin.pointer) return;
+    const definition = applicationFor(data.app);
+    const minimum = definition?.window ? definition.minimumSize : undefined;
     const width = Math.min(
       16384,
       Math.max(
-        data.group?.kind === "container" ? containerMinimum.width : 180,
+        data.group?.kind === "container"
+          ? containerMinimum.width
+          : (minimum?.width ?? 180),
         Math.round(origin.width + (event.clientX - origin.x) / origin.zoom),
       ),
     );
     const height = Math.min(
       16384,
       Math.max(
-        data.group?.kind === "container" ? containerMinimum.height : 110,
+        data.group?.kind === "container"
+          ? containerMinimum.height
+          : (minimum?.height ?? 110),
         Math.round(origin.height + (event.clientY - origin.y) / origin.zoom),
       ),
     );
@@ -234,18 +244,18 @@ function SizeControls({ id, data }: Pick<NodeProps<Note>, "id" | "data">) {
     />
   );
 }
-function NoteView({ data, id, selected }: NodeProps<Note>) {
+function AppNode({ data, id, selected }: NodeProps<CanvasNode>) {
   const labels = useLabels();
   const { zh, preferences } = usePreferences();
   const app = applicationFor(data.app);
-  if (!app || (app.window && !preferences.notesEnabled))
+  if (!app || !appEnabled(app, preferences))
     return (
       <div className="note" style={{ width: data.width, height: data.height }}>
         <b>
           {app
             ? zh
-              ? "笔记已停用"
-              : "Notes disabled"
+              ? app.zh + "已停用"
+              : app.en + " disabled"
             : zh
               ? "应用不可用"
               : "App unavailable"}
@@ -259,7 +269,26 @@ function NoteView({ data, id, selected }: NodeProps<Note>) {
         </small>
       </div>
     );
-  if (app.window) return <NoteWindow id={id} data={data} selected={selected} />;
+  if (app.window && data.app)
+    return (
+      <AppWindow
+        key={app.id}
+        app={app}
+        instance={data.app}
+        id={id}
+        text={data.text}
+        commit={data.commit}
+        locked={data.locked}
+        exitResize={data.exitResize}
+        width={data.width}
+        height={data.height}
+        resizeHandle={
+          selected && data.resizing && !data.locked ? (
+            <SizeControls id={id} data={data} />
+          ) : null
+        }
+      />
+    );
   if (data.group)
     return (
       <div
@@ -340,91 +369,7 @@ function NoteView({ data, id, selected }: NodeProps<Note>) {
     </div>
   );
 }
-function NoteWindow({
-  id,
-  data,
-  selected,
-}: Pick<NodeProps<Note>, "id" | "data" | "selected">) {
-  const { zh, preferences } = usePreferences();
-  const [mini, setMini] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const title = zh ? "笔记" : "Notes";
-  const focus = zh ? "专注" : "Focus";
-  const restore = zh ? "还原" : "Restore";
-  function toggleFocus() {
-    data.exitResize();
-    const el = dialog.current!;
-    if (el.open) el.close();
-    else {
-      setFocused(true);
-      el.showModal();
-    }
-  }
-  const [mode, setMode] = useState<NoteMode>("edit");
-  const [focused, setFocused] = useState(false);
-  const content = (
-    <MarkdownNote
-      mode={mode}
-      setMode={setMode}
-      text={data.text}
-      locked={data.locked}
-      commit={data.commit}
-      exitResize={data.exitResize}
-    />
-  );
-  return (
-    <div
-      className="note app-window"
-      data-lines={preferences.noteLines}
-      style={{
-        width: data.width ?? 380,
-        height: mini ? 44 : (data.height ?? 260),
-      }}
-    >
-      <header onDoubleClick={toggleFocus}>
-        <b>{title}</b>
-        {mini && <small>{zh ? "已最小化" : "Minimized"}</small>}
-        <button
-          className="nodrag"
-          aria-label={mini ? restore : zh ? "最小化" : "Minimize"}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onClick={() => {
-            data.exitResize();
-            setMini(!mini);
-          }}
-        >
-          {mini ? "＋" : "−"}
-        </button>
-        <button
-          className="nodrag"
-          aria-label={focus}
-          onClick={toggleFocus}
-          onDoubleClick={(e) => e.stopPropagation()}
-        >
-          ⛶
-        </button>
-      </header>
-      {!mini && !focused && content}
-      {!mini && selected && data.resizing && !data.locked && (
-        <SizeControls id={id} data={data} />
-      )}
-      <dialog
-        className="app-focus nodrag nopan nokey"
-        ref={dialog}
-        onClose={() => setFocused(false)}
-        aria-label={focus}
-        onMouseDown={(e) => e.stopPropagation()}
-      >
-        <header onDoubleClick={toggleFocus}>
-          <b>{title}</b>
-          <button onClick={toggleFocus}>{restore}</button>
-        </header>
-        {focused && content}
-      </dialog>
-    </div>
-  );
-}
-const nodeTypes = { note: NoteView };
+const nodeTypes = { note: AppNode };
 
 function ZoomPanel() {
   const labels = useLabels();
@@ -517,7 +462,7 @@ function canvasSize() {
   };
 }
 function CanvasView({ editor, session }: Props) {
-  const flow = useReactFlow<Note>();
+  const flow = useReactFlow<CanvasNode>();
   const { preferences, zh } = usePreferences();
   const { history, background: pattern } = session.document;
   const { dispatch, setPattern } = editor;
@@ -542,26 +487,29 @@ function CanvasView({ editor, session }: Props) {
   }, [memory, flow.setViewport]);
 
   const [menu, setMenu] = useState<{ point: Point; nodeId?: string }>();
-  useLayoutEffect(
-    () =>
-      commands.register({
-        id: "createNote",
-        name: { zh: "新建笔记", en: "New note" },
-        category: "plugins",
-        defaults: ["Ctrl+Alt+N"],
-        run: () =>
-          addText(
-            { x: window.innerWidth / 2, y: window.innerHeight / 2 },
-            applications[1],
-          ),
-      }),
-    [preferences.notesEnabled, flow, dispatch],
-  );
+  useLayoutEffect(() => {
+    const dispose = applications
+      .filter((app) => app.window)
+      .map((app) =>
+        commands.register({
+          id: app.shortcut.id,
+          name: { zh: app.shortcut.zh, en: app.shortcut.en },
+          category: "plugins",
+          defaults: [app.shortcut.key],
+          run: () =>
+            addInstance(
+              { x: window.innerWidth / 2, y: window.innerHeight / 2 },
+              app,
+            ),
+        }),
+      );
+    return () => dispose.forEach((remove) => remove());
+  }, [preferences, flow, dispatch]);
   const panned = useRef(false);
   const [picker, setPicker] = useState<Point>();
-  function addText(point: Point, app: Application = applications[0]) {
+  function addInstance(point: Point, app: Application = applications[0]) {
     setPicker(undefined);
-    if (app.window && !preferences.notesEnabled) return;
+    if (!appEnabled(app, preferences)) return;
     const id = crypto.randomUUID();
     const position = flow.screenToFlowPosition(point);
     dispatch({ type: "add", node: createInstance(app, id, position) });
@@ -570,7 +518,9 @@ function CanvasView({ editor, session }: Props) {
     setTool("select");
   }
 
-  const [measured, setMeasured] = useState(new Map<string, Note["measured"]>());
+  const [measured, setMeasured] = useState(
+    new Map<string, CanvasNode["measured"]>(),
+  );
   // ResizeObserver replaces this map. Keep the first sample through the release batch.
   const [preview, setPreview] = useState<{
     measured: typeof measured;
@@ -771,7 +721,7 @@ function CanvasView({ editor, session }: Props) {
       .map((n) => n.id),
   );
   const { hidden, locked } = layerState(displayed);
-  const notes: Note[] = layerOrder(displayed)
+  const notes: CanvasNode[] = layerOrder(displayed)
     .filter((n) => !hidden.has(n.id))
     .filter((n) => !n.groupId || !collapsed.has(n.groupId))
     .map((node, index) => {
@@ -982,7 +932,7 @@ function CanvasView({ editor, session }: Props) {
   }
   return (
     <>
-      <ReactFlow<Note>
+      <ReactFlow<CanvasNode>
         snapToGrid={false}
         snapGrid={[22, 22]}
         paneDragThreshold={3}
@@ -1134,7 +1084,7 @@ function CanvasView({ editor, session }: Props) {
         }}
         onPaneClick={(event) => {
           if (tool !== "text" || event.button !== 0) return;
-          addText({ x: event.clientX, y: event.clientY });
+          addInstance({ x: event.clientX, y: event.clientY });
         }}
         nodeDragThreshold={0}
         selectionOnDrag={tool === "select"}
@@ -1166,7 +1116,7 @@ function CanvasView({ editor, session }: Props) {
           />
         )}
         {preview && <GuideOverlay guides={preview.guides} lines={lines} />}
-        <MiniMap<Note>
+        <MiniMap<CanvasNode>
           pannable
           ariaLabel={zh ? "画布小地图" : "Canvas minimap"}
           style={{
@@ -1252,7 +1202,7 @@ function CanvasView({ editor, session }: Props) {
       {picker && (
         <AppPicker
           point={picker}
-          choose={(app) => addText(picker, app)}
+          choose={(app) => addInstance(picker, app)}
           close={() => setPicker(undefined)}
         />
       )}
