@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T24-selection P05
+
+92873f0 框选容器与卡片时两者均被 .selected 命中，成员描边应隐藏。Canvas.tsx 标记选中容器的成员，canvas.css 排除重复描边，保留实际选区供拖动和复制。同步 DESIGN、PROGRESS、CHANGELOG。分组 Vitest、类型、ESLint、Prettier、构建通过。未自动实拖，待人工对照整框、单选和框外卡片，注意悬停仍有反馈。回退可 revert 此提交。
+
 ## 2026-12-16 · Codex · T24-feedback P05
 
 基于 27232da，groups.test.ts 先复现移空 180×110、单卡收框宽 248 和外部卡片进入目标集为空。groups.ts 与 Canvas.tsx 共用默认卡片加留白的 378×196 下限。groupMove 新增可选目标集合，Canvas 预览与释放共用中心命中规则，吸附与命令调用兼容。canvas.css 临时使用主题色 26%。修复旧空框接收小卡后保存旧尺寸。同步 DESIGN、PROGRESS、CHANGELOG。Vitest 63 项、类型、改动 TS 的 ESLint、构建通过。未做桌面实拖与数据库重开，待人工确认背景对比度，回退用 git revert 本次提交。

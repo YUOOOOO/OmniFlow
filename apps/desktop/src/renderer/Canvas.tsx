@@ -584,13 +584,22 @@ function CanvasView({ editor, session }: Props) {
   const collapsed = new Set(
     source.filter((n) => n.group?.collapsed).map((n) => n.id),
   );
+  const selectedContainers = new Set(
+    source
+      .filter((n) => n.group?.kind === "container" && selected.has(n.id))
+      .map((n) => n.id),
+  );
   const notes: Note[] = displayed
     .filter((n) => !n.groupId || !collapsed.has(n.groupId))
-    .map(({ id, text, position, width, height, group }) => ({
+    .map(({ id, text, position, width, height, group, groupId }) => ({
       zIndex: group ? 0 : 2000,
       id,
       type: "note",
       selected: selected.has(id),
+      className:
+        groupId && selectedContainers.has(groupId)
+          ? "in-selected-container"
+          : undefined,
       measured: (preview?.measured ?? measured).get(id),
       position,
       data: {
