@@ -362,6 +362,8 @@ export function groupMove(
             (n) =>
               n.group?.kind === "container" &&
               !n.group.collapsed &&
+              !n.hidden &&
+              !n.locked &&
               !deltas.has(n.id),
           )
           .reverse();

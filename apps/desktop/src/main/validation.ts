@@ -103,8 +103,12 @@ export function validateDocument(
               "height",
               "group",
               "groupId",
+              "hidden",
+              "locked",
             ].includes(key),
           ) &&
+          (node.hidden === undefined || typeof node.hidden === "boolean") &&
+          (node.locked === undefined || typeof node.locked === "boolean") &&
           validDimension(node.width) &&
           validDimension(node.height) &&
           identifier(node.id) &&

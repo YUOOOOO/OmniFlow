@@ -1,5 +1,29 @@
 # OmniFlow 开发日志
 
+## 2026-12-16 · Codex · T25–T27 P03/P05 验收合并
+
+用户确认图层管理、框选右键建组与排列、贴边小地图通过。将 2026-12-16 分支 70c9274 合入 develop（a851567），合并补记 PROGRESS、DEVLOG。验收阶段全量 68 项，最后返修分组与图层专项 21 项、类型、Canvas ESLint 与构建通过。合并核对代码与验收版一致，未重跑桌面及安装包测试。旧版无法读取新增锁定隐藏字段，回退按第一父提交撤销合并并恢复兼容备份。下一批候选为搜索定位和画布大纲。
+
+## 2026-12-16 · Codex · T26 P03 多选菜单
+
+71d3824 多选框右键未绑定，无法进入容器创建。Canvas.tsx 接入选区菜单，使用完整选区建组，对齐排列移至右键，canvas.css 清除浮栏样式。同步 DESIGN、PROGRESS、CHANGELOG。分组和图层专项、类型、Canvas ESLint、构建通过。未实测桌面右键，待复验框选及间隙点击，回退 revert 本提交。
+
+## 2026-12-16 · Codex · T26 P03 选区定位
+
+9d2f1c2 框选不同区域均固定 top 40。Canvas.tsx 使用选区边界与视口定位，留 12px 间隔，上方不足优先下移。canvas.css 按内容定宽，窄窗可横向滚动。同步 DESIGN、PROGRESS、CHANGELOG。类型、Canvas ESLint、构建通过。未做桌面自动框选，待人工确认缩放和边缘位置。回退可 revert 本提交。
+
+## 2026-12-16 · Codex · T27 P03 小地图贴边
+
+基于 bec9033，Canvas.tsx 移除开关及状态，小地图固定在右侧缩放栏上方，canvas.css 清理按钮样式。同步 DESIGN、PROGRESS、CHANGELOG。类型和构建通过，已核对开关引用移除。未做桌面自动实拖，待人工确认间距；回退 revert 本提交。
+
+## 2026-12-16 · Codex · T27 P03 小地图按钮
+
+eb9728f 构建样式复现收起小地图文字超出 46px 按钮。canvas.css 为 map-toggle 按钮按内容定宽。构建通过，Chromium 1219 无头加载构建样式和对应按钮结构，400px 宽 DPR 1 和 1.25 下中英文两态文字范围均在按钮内。同步 PROGRESS 和 CHANGELOG。未自动操作桌面，待人工复验，回退 revert 本提交。
+
+## 2026-12-16 · Codex · T25–T27 P03/P05
+
+基于 a851567。core layers、index、groups 与主进程 validation 支持同级顺序、锁定隐藏、批量排列；Canvas、BackgroundMenu、canvas.css 接入双语菜单、工具栏和 React Flow MiniMap。新增 layer/arrange 命令由 Canvas 调用，旧数据缺省可见可编辑，历史复用节点数组顺序。同步 PRD、DESIGN、PROGRESS、CHANGELOG。layers.test.ts 与全套 Vitest 68 项、递归类型、改动 TS ESLint、构建通过。未自动实拖、数据库重开和安装包测试，待验收窄窗、地图跳转与主题。独立验收目录，回退按提交 revert 并用原工作区，旧客户端拒绝新增布尔字段。
+
 ## 2026-12-16 · Codex · T23/T24 P03/P05 验收合并
 
 用户确认验收通过。将日期分支 fb5cb2b 合入 develop（9e893d2），包含 core、桌面画布、校验、测试及文档。合并仅补 PROGRESS 和 DEVLOG，用户变化已记入 CHANGELOG。验收版本已通过 66 项 Vitest、类型、改动文件 ESLint 及构建，合并核对代码树一致，未重复开窗或测试安装包。旧客户端无法读取新增布局字段，回退需按第一父提交撤销合并并恢复兼容备份。下一步按计划继续后续任务。

@@ -67,6 +67,7 @@ import { commands, useCommands, type Tool } from "./commands";
 import {
   Background,
   BackgroundVariant,
+  MiniMap,
   Panel,
   ReactFlow,
   ReactFlowProvider,
@@ -80,6 +81,8 @@ import {
   paddedContainers,
   containerMinimum,
   type InsertLine,
+  layerOrder,
+  layerState,
   groupMove,
   scaleGroup,
   groupSelection,
@@ -491,7 +494,11 @@ function CanvasView({ editor, session }: Props) {
       const { nodes, selected } = actions.current;
       const ids = groupSelection(nodes, selected);
       const batch = nodes.filter((node) => ids.has(node.id));
-      if (!batch.length) return;
+      if (
+        !batch.length ||
+        (mode !== "copy" && batch.some((n) => n.locked || n.hidden))
+      )
+        return;
       if (mode !== "delete") copyNodes(batch);
       if (mode !== "copy") {
         dispatch({ type: "remove", ids: selected });
@@ -615,10 +622,13 @@ function CanvasView({ editor, session }: Props) {
       .filter((n) => n.group?.kind === "container" && selected.has(n.id))
       .map((n) => n.id),
   );
-  const notes: Note[] = displayed
+  const { hidden, locked } = layerState(displayed);
+  const notes: Note[] = layerOrder(displayed)
+    .filter((n) => !hidden.has(n.id))
     .filter((n) => !n.groupId || !collapsed.has(n.groupId))
-    .map(({ id, text, position, width, height, group, groupId }) => ({
-      zIndex: group ? 0 : 2000,
+    .map(({ id, text, position, width, height, group, groupId }, index) => ({
+      zIndex: index,
+      draggable: locked.has(id) ? false : undefined,
       id,
       type: "note",
       selected: selected.has(id),
@@ -649,8 +659,10 @@ function CanvasView({ editor, session }: Props) {
             ...value,
           }),
         resizing: resizing === id,
-        editing: editing === id && measured.has(id),
-        edit: () => setEditing(id),
+        editing: !locked.has(id) && editing === id && measured.has(id),
+        edit: () => {
+          if (!locked.has(id)) setEditing(id);
+        },
         commit: (text, finished) => {
           if (group) dispatch({ type: "edit", id, text });
           else editor.edit(id, text, finished);
@@ -668,12 +680,90 @@ function CanvasView({ editor, session }: Props) {
   function option(c: string, e: string, run: () => void) {
     options.push({ label: zh ? c : e, run });
   }
-  if (canGroup) {
+  const picked = notes.filter((n) => selected.has(n.id));
+  const byId = new Map(source.map((n) => [n.id, n]));
+  const owner = byId.get(picked[0]?.id)?.groupId;
+  const parent = owner ? byId.get(owner)?.group : undefined;
+  const canArrange =
+    picked.length >= 2 &&
+    picked.length === selected.size &&
+    picked.every(
+      (n) =>
+        !locked.has(n.id) && !n.data.group && byId.get(n.id)?.groupId === owner,
+    ) &&
+    (!parent ||
+      (parent.kind === "container" &&
+        (!parent.layout || parent.layout === "free")));
+  const protectedNode = !!target && locked.has(target.id);
+  if (canGroup && picked.every((n) => !locked.has(n.id))) {
+    option("创建容器组", "Create container", () => createGroup("container"));
     if (selected.size >= 2)
       option("普通组", "Group", () => createGroup("ordinary"));
-    option("创建容器组", "Create container", () => createGroup("container"));
   }
-  if (target && group) {
+  if (target && canArrange) {
+    for (const [action, cn, en] of [
+      ["left", "左对齐", "Left"],
+      ["center", "水平居中", "Center X"],
+      ["right", "右对齐", "Right"],
+      ["top", "顶对齐", "Top"],
+      ["middle", "垂直居中", "Center Y"],
+      ["bottom", "底对齐", "Bottom"],
+      ["spaceX", "水平分布", "Space X"],
+      ["spaceY", "垂直分布", "Space Y"],
+      ["width", "等宽", "Same width"],
+      ["height", "等高", "Same height"],
+      ["size", "等尺寸", "Same size"],
+      ["grid", "网格", "Grid"],
+    ] as const) {
+      if (action.startsWith("space") && picked.length < 3) continue;
+      option(cn, en, () =>
+        dispatch({ type: "arrange", action, ids: selected, measured }),
+      );
+    }
+  }
+  if (target) {
+    const ids = selected.has(target.id) ? selected : new Set([target.id]);
+    const root = byId.get(target.id)?.groupId;
+    if (protectedNode) {
+      option("解锁", "Unlock", () =>
+        dispatch({
+          type: "layer",
+          action: "unlock",
+          ids: root && locked.has(root) ? new Set([root, target.id]) : ids,
+        }),
+      );
+    } else
+      for (const [action, cn, en] of [
+        ["front", "置顶", "Bring to front"],
+        ["raise", "上移一层", "Bring forward"],
+        ["lower", "下移一层", "Send backward"],
+        ["back", "置底", "Send to back"],
+        ["lock", "锁定", "Lock"],
+        ["hide", "隐藏", "Hide"],
+      ] as const)
+        option(cn, en, () => {
+          dispatch({ type: "layer", action, ids });
+          if (action === "hide" || action === "lock") setSelected(new Set());
+        });
+  } else if (menu) {
+    if (locked.size)
+      option("全部解锁", "Unlock all", () =>
+        dispatch({ type: "layer", action: "unlock", ids: locked }),
+      );
+    if (hidden.size)
+      option("全部显示", "Show all", () =>
+        dispatch({ type: "layer", action: "show", ids: hidden }),
+      );
+    for (const n of source)
+      if (n.hidden)
+        option(
+          "显示 · " + (n.text.slice(0, 18) || n.id),
+          "Show · " + (n.text.slice(0, 18) || n.id),
+          () =>
+            dispatch({ type: "layer", action: "show", ids: new Set([n.id]) }),
+        );
+  }
+  if (target && group && !protectedNode) {
     const id = target.id;
     function configure(patch: Partial<Omit<Group, "kind">>) {
       exitResize();
@@ -742,6 +832,16 @@ function CanvasView({ editor, session }: Props) {
         onMoveStart={() => {
           panned.current = true;
         }}
+        onSelectionContextMenu={(event, nodes) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (!nodes.length) return;
+          setSelected(new Set(nodes.map((n) => n.id)));
+          setMenu({
+            point: { x: event.clientX, y: event.clientY },
+            nodeId: nodes[0].id,
+          });
+        }}
         onNodeContextMenu={(event, node) => {
           if (
             event.target instanceof Element &&
@@ -773,6 +873,7 @@ function CanvasView({ editor, session }: Props) {
               : `Moved to x: ${x}, y: ${y}`,
         }}
         className={`mode-${tool}`}
+        elevateNodesOnSelect={false}
         nodes={notes}
         nodeTypes={nodeTypes}
         nodeOrigin={[0.5, 0.5]}
@@ -793,7 +894,11 @@ function CanvasView({ editor, session }: Props) {
               setMeasured((previous) =>
                 new Map(previous).set(change.id, change.dimensions),
               );
-            if (change.type === "position" && change.position) {
+            if (
+              change.type === "position" &&
+              change.position &&
+              !locked.has(change.id)
+            ) {
               positions.set(change.id, change.position);
               moving ||= !!change.dragging;
             }
@@ -886,6 +991,34 @@ function CanvasView({ editor, session }: Props) {
           />
         )}
         {preview && <GuideOverlay guides={preview.guides} lines={lines} />}
+        <MiniMap<Note>
+          pannable
+          ariaLabel={zh ? "画布小地图" : "Canvas minimap"}
+          style={{
+            width: 174,
+            height: 110,
+            bottom: 76,
+            right: 0,
+            margin: 0,
+            borderRadius: 12,
+            overflow: "hidden",
+            boxShadow: "var(--floating-shadow)",
+          }}
+          bgColor="var(--card)"
+          nodeColor={(node) =>
+            node.selected
+              ? "var(--focus)"
+              : node.data.group
+                ? "var(--dot)"
+                : "var(--muted)"
+          }
+          maskColor="color-mix(in srgb,var(--card) 60%,transparent)"
+          maskStrokeColor="var(--focus)"
+          maskStrokeWidth={2}
+          onClick={(_, point) =>
+            void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() })
+          }
+        />
         <ZoomPanel />
         <CanvasToolbar
           navigate={editor.navigate}
@@ -901,8 +1034,8 @@ function CanvasView({ editor, session }: Props) {
       {menu && (
         <BackgroundMenu
           options={options}
-          frame={!!group}
-          collapsed={group?.collapsed}
+          frame={!!group || protectedNode || picked.length > 1}
+          collapsed={protectedNode || picked.length > 1 || group?.collapsed}
           canPaste={hasClipboard()}
           onEditAction={(action, point) => {
             if (action === "paste")
