@@ -27,7 +27,10 @@ export default function TerminalView({
     const terminal = new Terminal({
       cursorBlink: true,
       disableStdin: locked,
-      fontSize: 13,
+      fontFamily: '"Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace',
+      fontSize: 16,
+      lineHeight: 1.25,
+      minimumContrastRatio: 5.5,
       scrollback: 2000,
       allowTransparency: true,
     });
@@ -36,10 +39,28 @@ export default function TerminalView({
     terminal.open(element);
     const updateTheme = () => {
       const style = getComputedStyle(element);
+      const color = (name: string) => style.getPropertyValue(name).trim();
       terminal.options.theme = {
-        background: style.getPropertyValue("--card").trim(),
-        foreground: style.getPropertyValue("--ink").trim(),
-        cursor: style.getPropertyValue("--focus").trim(),
+        background: color("--card"),
+        foreground: color("--ink"),
+        cursor: color("--focus"),
+        cursorAccent: color("--card"),
+        black: color("--term-black"),
+        red: color("--term-red"),
+        green: color("--term-green"),
+        yellow: color("--term-yellow"),
+        blue: color("--term-blue"),
+        magenta: color("--term-magenta"),
+        cyan: color("--term-cyan"),
+        white: color("--term-white"),
+        brightBlack: color("--term-muted"),
+        brightRed: color("--term-bright-red"),
+        brightGreen: color("--term-bright-green"),
+        brightYellow: color("--term-bright-yellow"),
+        brightBlue: color("--term-bright-blue"),
+        brightMagenta: color("--term-bright-magenta"),
+        brightCyan: color("--term-bright-cyan"),
+        brightWhite: color("--ink"),
       };
     };
     updateTheme();

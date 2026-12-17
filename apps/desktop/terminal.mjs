@@ -96,7 +96,50 @@ try {
     await page.keyboard.type("echo (44+55)");
     await page.keyboard.press("Enter");
     await panel.locator(".xterm-rows").filter({ hasText: "99" }).waitFor();
-    if (index === 1) break;
+    if (index === 1) {
+      await page.locator(".app-titlebar").nth(index).dblclick();
+      const focused = page.locator("dialog:modal .terminal-surface");
+      await focused.locator("textarea").focus();
+      await page.keyboard.type(
+        "Write-Host ('READ'+'ABLE') -ForegroundColor Yellow",
+      );
+      await page.keyboard.press("Enter");
+      const sample = focused.getByText("READABLE", { exact: true });
+      await sample.waitFor();
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((mode) => {
+          globalThis.document.documentElement.dataset.theme = mode;
+        }, theme);
+        await page.waitForFunction((mode) => {
+          const surface = globalThis.document.querySelector(
+            "dialog:modal .xterm-screen",
+          );
+          const background = globalThis.getComputedStyle(
+            surface.parentElement,
+          ).backgroundColor;
+          return mode === "light"
+            ? background === "rgb(255, 255, 255)"
+            : background === "rgb(33, 37, 46)";
+        }, theme);
+        const ratio = await sample.evaluate((span) => {
+          function luminance(element) {
+            const style = globalThis.getComputedStyle(element);
+            const rgb = element === span ? style.color : style.backgroundColor;
+            const [red, green, blue] = rgb.match(/[0-9]+/g).map((value) => {
+              const n = Number(value) / 255;
+              return n <= 0.04045 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+          }
+          const fg = luminance(span);
+          const bg = luminance(span.closest(".xterm-screen").parentElement);
+          return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+        });
+        assert.ok(ratio >= 4.5, theme + " contrast " + ratio);
+      }
+      await page.keyboard.press("Escape");
+      break;
+    }
     await panel.locator("button").click();
     await panel
       .locator(".terminal-actions span")
