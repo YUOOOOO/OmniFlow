@@ -135,6 +135,9 @@ type SizePreview = {
 };
 type CanvasNode = Node<
   {
+    workspaceId: string;
+    canvasId: string;
+    flush: () => Promise<boolean>;
     app?: AppInstance;
     locked: boolean;
     group?: Group;
@@ -273,6 +276,9 @@ function AppNode({ data, id, selected }: NodeProps<CanvasNode>) {
     return (
       <AppWindow
         key={app.id}
+        workspaceId={data.workspaceId}
+        canvasId={data.canvasId}
+        flush={data.flush}
         app={app}
         instance={data.app}
         id={id}
@@ -594,6 +600,16 @@ function CanvasView({ editor, session }: Props) {
         (mode !== "copy" && batch.some((n) => n.locked || n.hidden))
       )
         return;
+      if (
+        mode !== "copy" &&
+        batch.some((n) => n.app?.type === "terminal") &&
+        !window.confirm(
+          document.documentElement.lang === "zh-CN"
+            ? "移除终端将结束对应会话。继续吗？"
+            : "Removing a terminal ends its session. Continue?",
+        )
+      )
+        return;
       if (mode !== "delete") copyNodes(batch);
       if (mode !== "copy") {
         dispatch({ type: "remove", ids: selected });
@@ -739,6 +755,9 @@ function CanvasView({ editor, session }: Props) {
         measured: (preview?.measured ?? measured).get(id),
         position,
         data: {
+          workspaceId: session.document.workspaceId,
+          canvasId: session.document.canvasId,
+          flush: editor.retry,
           app: node.app,
           locked: locked.has(id),
           group:

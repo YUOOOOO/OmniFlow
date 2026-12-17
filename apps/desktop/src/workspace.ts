@@ -46,7 +46,27 @@ export type SearchCanvas = {
     "id" | "text" | "groupId"
   >[];
 };
+export type TerminalTarget = {
+  workspaceId: string;
+  canvasId: string;
+  id: string;
+};
+export type TerminalRequest = TerminalTarget &
+  (
+    | { action: "attach" | "start" | "stop" }
+    | { action: "write"; data: string }
+    | { action: "resize"; cols: number; rows: number }
+  );
+export type TerminalState = {
+  running: boolean;
+  output: string;
+  offset: number;
+};
+export type TerminalEvent = TerminalTarget & TerminalState;
 export interface WorkspaceBridge {
+  terminalEnabled(enabled: boolean): Promise<Result<boolean>>;
+  terminal(request: TerminalRequest): Promise<Result<TerminalState>>;
+  onTerminal(callback: (event: TerminalEvent) => void): () => void;
   snapshots(
     id: string,
   ): Promise<Result<{ id: string; time: number; count: number }[]>>;

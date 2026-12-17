@@ -9,6 +9,7 @@ import {
 import type { Pattern } from "../workspace";
 export { patterns, type Pattern } from "../workspace";
 export type Preferences = {
+  terminalEnabled: boolean;
   notesEnabled: boolean;
   noteLines: boolean;
   accent: "blue" | "green" | "purple";
@@ -23,6 +24,7 @@ export type Preferences = {
   selection: "partial" | "full";
 };
 export const defaults: Preferences = {
+  terminalEnabled: true,
   notesEnabled: true,
   noteLines: false,
   accent: "blue",
@@ -43,6 +45,9 @@ function load(): Preferences {
     if (!data || typeof data !== "object" || Array.isArray(data))
       return defaults;
     return {
+      terminalEnabled: !(
+        "terminalEnabled" in data && data.terminalEnabled === false
+      ),
       notesEnabled: !("notesEnabled" in data && data.notesEnabled === false),
       noteLines: "noteLines" in data && data.noteLines === true,
       accent:

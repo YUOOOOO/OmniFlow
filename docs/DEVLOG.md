@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-17 · Codex · P12/P17 终端
+
+941e69d 的云端构建 49947585484 升级与上传通过。core 增加 terminal 清单，桌面应用中心、偏好、Canvas、appViews、TerminalView 和样式接入。main/terminals 由窗口持有，workspace-store 校验已保存节点，workspace-ipc 和 preload 传输输入输出，删除落库、停用和窗口关闭清理。更新 package、锁文件和 Windows 工作流，使用 node-pty 预编译文件。格式、lint、类型、77 项、源码构建通过。terminal.mjs 首次 Ctrl+C 后过早输入超时，等待新提示符后隐藏 Electron 两轮通过，含两目录、切画布、跨画布拒绝、刷新续用及停止，末轮覆盖停用。待验云端安装、长输出和中文输入法。回退 941e69d 保留终端占位及笔记设置。
+
 ## 2026-12-17 · Codex · P10/P12/P17 笔记横线继承
 
 从 develop 2441899 创建 2026-12-17。core 新增 noteLines 历史命令。桌面 workspace、validation 和 workspace-store 校验工作区归属与旧值，首写备份后原子替换元数据。Canvas、preferences、Applications、MarkdownNote 及样式接入全局、工作区与单篇选择。compat 增加旧库备份、过期写入、重开、跨画布和撤销测试。格式、lint、类型、77 项测试及 build 通过。无头 Edge 以模拟工作区桥验证双笔记覆盖、刷新、逐级继承。原生多窗口交互未测，待人工验收。回退 2441899 可读笔记正文，旧版忽略新增设置。

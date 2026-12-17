@@ -1,7 +1,13 @@
 import { dialog, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
 import { randomUUID } from "node:crypto";
+import { Terminals } from "./terminals";
 import { WorkspaceStore } from "./workspace-store";
-import { check, navigation, WorkspaceError } from "./validation";
+import {
+  validateDocument,
+  check,
+  navigation,
+  WorkspaceError,
+} from "./validation";
 import type { Result } from "../workspace";
 
 export function registerWorkspace(
@@ -11,6 +17,13 @@ export function registerWorkspace(
 ) {
   const store = new WorkspaceStore(userData);
   const contents = window.webContents;
+  const terminals = new Terminals(
+    (event) => {
+      if (!contents.isDestroyed()) contents.send("terminal:output", event);
+    },
+    (target) => store.terminalRoot(target),
+  );
+  window.once("closed", () => terminals.dispose());
   let navigating = false;
   function handle<T>(action: string, run: (value: unknown) => T | Promise<T>) {
     contents.ipc.handle(
@@ -36,13 +49,25 @@ export function registerWorkspace(
   }
   handle("snapshots", (id) => store.snapshots(id));
   handle("search", (value) => store.search(value));
-  handle("save", (value) => store.save(value));
+  handle("terminalEnabled", (value) => terminals.setEnabled(value));
+  handle("terminal", (value) => terminals.request(value));
+  handle("save", (value) => {
+    validateDocument(value);
+    const revision = store.save(value);
+    terminals.sync({ ...value, revision });
+    return revision;
+  });
+  function navigate(request: import("../workspace").Navigation, path?: string) {
+    const session = store.navigate(request, path);
+    if (session) terminals.sync(session.document);
+    return session;
+  }
   handle("navigate", async (value) => {
     navigation(value);
     navigating = true;
     try {
       if (value.type !== "create" && value.type !== "open")
-        return store.navigate(value);
+        return navigate(value);
       const selection = await dialog.showOpenDialog(window, {
         properties:
           value.type === "create"
@@ -51,7 +76,7 @@ export function registerWorkspace(
       });
       if (selection.canceled) return null;
       check(selection.filePaths.length === 1);
-      return store.navigate(value, selection.filePaths[0]);
+      return navigate(value, selection.filePaths[0]);
     } finally {
       navigating = false;
     }

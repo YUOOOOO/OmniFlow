@@ -1,5 +1,9 @@
 # 插件开发约定 · 接口草案
 
+## P12 终端
+
+AppViewProps 增加工作区和画布 ID 以及 flush，供终端在启动前提交当前节点。workspace 桥增加 terminal、onTerminal 和 terminalEnabled。终端只接收已选工作区和画布的会话请求，启动在主进程核对持久节点和锁定状态。终端进程由桌面窗口持有，保留最近 262144 个 UTF-16 单元的输出供重连。重启应用后需重新启动终端。
+
 ## P10 笔记设置继承
 
 单篇 app.ruled 优先于工作区 workspace.json 的 workspaceLines，再回落到本机 noteLines。旧数据缺省继承，false 表示显式关闭。MarkdownNote 通过 noteLines 命令提交单篇设置。应用中心使用 workspaceLines 导航请求，附工作区 ID 和先前值，null 表示清除。主进程完成备份、校验并写入，Session 返回可选 workspaceLines。

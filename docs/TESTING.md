@@ -1,5 +1,7 @@
 # 测试与验收计划
 
+Windows 源码构建后在根目录执行 node apps/desktop/terminal.mjs。隐藏 Electron 用临时工作区启动两台 PowerShell，验证独立目录、焦点中断、画布切换、旧画布请求被拒、重连和显式关闭。
+
 ## P17 每批强制回归
 
 首批通过 pnpm test 运行 compat.test.ts 和 Windows updates.test.ts。样本来自 cac9f8c 同源存储实现，组标题按 group 区分。Windows 工作流使用标签依赖和模拟正式发布响应解析候选清单，校验安装包摘要后在云端静默覆盖安装。正式源下载、差分与窗口交互另验。

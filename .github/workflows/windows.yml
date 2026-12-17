@@ -33,9 +33,17 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Exercise two isolated terminal sessions
+        run: node apps/desktop/terminal.mjs
       - name: Build x64 installer and portable
         working-directory: apps/desktop
         run: pnpm exec electron-builder --win nsis portable --x64 --publish never
+      - name: Verify Windows terminal binaries
+        run: |
+          $native = 'apps/desktop/.local/release/win-unpacked/resources/app.asar.unpacked/node_modules/node-pty/prebuilds/win32-x64'
+          foreach ($file in 'conpty.node','conpty_console_list.node') {
+            if (!(Test-Path (Join-Path $native $file))) { throw "Missing $file" }
+          }
       - name: Prepare original client
         run: git worktree add --detach "$env:RUNNER_TEMP/old" 0.1.0
       - run: pnpm install --frozen-lockfile

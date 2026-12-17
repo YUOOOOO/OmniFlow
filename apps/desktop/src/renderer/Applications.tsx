@@ -56,7 +56,15 @@ export function AppCenter() {
           <div>
             <b>{zh ? app.zh : app.en}</b>
             <p>{source} · OmniFlow · v1.0</p>
-            <p>{zh ? "权限：仅当前节点内容" : "Access: this node only"}</p>
+            <p>
+              {app.id === "terminal"
+                ? zh
+                  ? "权限：启动本机终端，工作区为初始目录"
+                  : "Access: local shell starting in this workspace"
+                : zh
+                  ? "权限：仅当前节点内容"
+                  : "Access: this node only"}
+            </p>
             {app.id === "notes" && (
               <div className="note-defaults">
                 <label>
@@ -93,12 +101,33 @@ export function AppCenter() {
               </div>
             )}
           </div>
-          {app.id === "notes" ? (
+          {app.window ? (
             <button
               role="switch"
-              aria-label={zh ? "启用笔记" : "Enable Notes"}
+              aria-label={zh ? "启用" + app.zh : "Enable " + app.en}
               aria-checked={enabled(app)}
-              onClick={() => update({ notesEnabled: !enabled(app) })}
+              onClick={async () => {
+                const next = !enabled(app);
+                if (app.id === "terminal") {
+                  if (
+                    !next &&
+                    !window.confirm(
+                      zh
+                        ? "停用终端将结束所有工作区中的终端会话。继续吗？"
+                        : "Disable Terminal and end sessions across all workspaces?",
+                    )
+                  )
+                    return;
+                  const result = await window.workspace.terminalEnabled(next);
+                  if (!result.ok) {
+                    window.alert(
+                      zh ? "终端状态更新失败" : "Could not update Terminal",
+                    );
+                    return;
+                  }
+                  update({ terminalEnabled: next });
+                } else update({ notesEnabled: next });
+              }}
             >
               {enabled(app)
                 ? zh

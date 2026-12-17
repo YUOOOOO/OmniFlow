@@ -5,6 +5,9 @@ import type { Preferences } from "./preferences";
 export type WindowApp = Extract<Application, { window: true }>;
 export type AppViewProps = {
   id: string;
+  workspaceId: string;
+  canvasId: string;
+  flush: () => Promise<boolean>;
   instance: AppInstance;
   text: string;
   locked: boolean;
@@ -19,6 +22,12 @@ type ViewRegistration = {
   title: (text: string) => string;
 };
 const views: Record<WindowApp["id"], ViewRegistration> = {
+  terminal: {
+    View: lazy(() => import("./TerminalView")),
+    enabled: (preferences) => preferences.terminalEnabled,
+    icon: "M4 5l7 7-7 7M13 19h7",
+    title: () => "",
+  },
   notes: {
     View: lazy(() => import("./MarkdownNote")),
     enabled: (preferences) => preferences.notesEnabled,

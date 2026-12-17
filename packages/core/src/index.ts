@@ -38,6 +38,21 @@ export const applications = [
       key: "Ctrl+Alt+N",
     },
   },
+  {
+    id: "terminal",
+    zh: "终端",
+    en: "Terminal",
+    version: 1,
+    window: true,
+    defaultSize: { width: 560, height: 330 },
+    minimumSize: { width: 280, height: 150 },
+    shortcut: {
+      id: "createTerminal",
+      zh: "新建终端",
+      en: "New terminal",
+      key: "Ctrl+Alt+T",
+    },
+  },
 ] as const;
 export type Application = (typeof applications)[number];
 export type AppInstance = Readonly<{

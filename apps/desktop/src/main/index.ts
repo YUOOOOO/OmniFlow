@@ -12,6 +12,7 @@ async function start() {
       ? join(process.resourcesPath, "icon.ico")
       : join(__dirname, "../../build/icon.ico"),
     title: "OmniFlow",
+    show: app.isPackaged || process.env.OMNIFLOW_HEADLESS !== "1",
     frame: false,
     resizable: true,
     minWidth: 320,
