@@ -64,6 +64,9 @@ export type TerminalState = {
 };
 export type TerminalEvent = TerminalTarget & TerminalState;
 export type GitAction =
+  | "history"
+  | "show"
+  | "createBranch"
   | "status"
   | "stage"
   | "unstage"
@@ -76,10 +79,13 @@ export type GitAction =
 export type GitState = {
   branch: string;
   branches: string[];
+  history?: { hash: string; subject: string; author: string; date: string }[];
   changes: { path: string; status: string }[];
   diff: string;
 };
 export type DshState = {
+  prompt?: string;
+  previous?: { prompt: string; answer: string }[];
   status:
     | "idle"
     | "running"
@@ -111,6 +117,9 @@ export type DshRequest = TerminalTarget &
 export interface WorkspaceBridge {
   dsh(input: DshRequest): Promise<Result<DshState>>;
   dshEnabled(value: boolean): Promise<Result<boolean>>;
+  preview(
+    input: TerminalTarget & { path: string },
+  ): Promise<Result<{ size: number; text: string | null }>>;
   files(
     input: TerminalTarget & { path: string; open: boolean },
   ): Promise<Result<{ name: string; folder: boolean }[]>>;

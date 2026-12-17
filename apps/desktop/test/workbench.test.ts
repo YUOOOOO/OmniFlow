@@ -21,7 +21,11 @@ it("stages literal paths, commits, switches and syncs a temporary repository", a
     await run("stage", file);
     expect((await run("cached", file)).diff).toContain("+first");
     expect((await run("commit", "first")).changes).toEqual([]);
-    git("branch", "trial");
+    const history = (await run("history")).history!;
+    expect(history[0].subject).toBe("first");
+    expect((await run("show", history[0].hash)).diff).toContain("+first");
+    await run("createBranch", "trial");
+    await run("switch", "main");
     expect((await run("switch", "trial")).branch).toBe("trial");
     git("init", "--bare", ".git/remote");
     git("remote", "add", "origin", join(root, ".git/remote"));

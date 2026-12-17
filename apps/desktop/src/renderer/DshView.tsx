@@ -1,3 +1,17 @@
+import {
+  ArrowUp,
+  Bot,
+  Copy,
+  FilePlus2,
+  Folder,
+  MessageSquarePlus,
+  Paperclip,
+  Settings2,
+  ShieldCheck,
+  Square,
+} from "lucide-react";
+import { Preview } from "./MarkdownNote";
+import { Tool } from "./Workbench";
 import { useEffect, useRef, useState } from "react";
 import type { DshState, DshRequest } from "../workspace";
 import type { AppViewProps } from "./appViews";
@@ -46,6 +60,13 @@ export default function DshView({
   const target = { workspaceId, canvasId, id };
   const selected = notes.find((n) => n.id === noteId);
   const running = state?.status === "running";
+  const [settings, setSettings] = useState(false);
+  const conversation = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = conversation.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [state?.output, state?.prompt]);
+  const approved = useRef("");
   const generation = useRef(0);
   useEffect(() => {
     const current = ++generation.current;
@@ -64,6 +85,8 @@ export default function DshView({
       }
       setError(false);
       const next = result.value;
+      if (approved.current === "pending" && next.session)
+        approved.current = next.session;
       setState(next);
       if (next.status !== "running" && !next.session) setResume(false);
       if (first) {
@@ -80,22 +103,46 @@ export default function DshView({
       window.clearTimeout(timer);
     };
   }, [workspaceId, canvasId, id, running]);
-  async function send() {
-    if (
-      !running &&
-      !window.confirm(
-        zh
-          ? "允许 DSH 在目录「" +
-              (path || "工作区根目录") +
-              "」执行只读任务并发送给已配置的模型？\n附加笔记：" +
-              (selected?.text.slice(0, 60) || "无")
-          : "Allow a read-only DSH task in " +
-              (path || "workspace root") +
-              " using the configured model?\nNote: " +
-              (selected?.text.slice(0, 60) || "None"),
-      )
-    )
-      return;
+
+  const [review, setReview] = useState<{
+    path: string;
+    prompt: string;
+    role: string;
+    noteId: string;
+    noteText: string;
+    resume: boolean;
+  }>();
+  async function send(confirmed = false) {
+    if (!running) {
+      if (busy || locked || !state || !prompt.trim() || (noteId && !selected))
+        return;
+      const noteText = selected?.text ?? "";
+      if (
+        !confirmed &&
+        (!resume ||
+          !approved.current ||
+          approved.current !== state.session ||
+          noteId)
+      ) {
+        setReview({ path, prompt, role, noteId, noteText, resume });
+        return;
+      }
+      if (
+        confirmed &&
+        (!review ||
+          review.noteText !== noteText ||
+          review.noteId !== noteId ||
+          review.path !== path ||
+          review.role !== role ||
+          review.prompt !== prompt ||
+          review.resume !== resume)
+      ) {
+        setReview(undefined);
+        setError(true);
+        return;
+      }
+    }
+    setReview(undefined);
     setBusy(true);
     setError(false);
     try {
@@ -116,18 +163,28 @@ export default function DshView({
       if (!result.ok) return setError(true);
       setState(result.value);
       if (!running && result.value.status === "running") {
+        approved.current = result.value.session || "pending";
         setNote("");
+        setPrompt("");
+        setSettings(false);
         setResume(true);
       }
     } finally {
       setBusy(false);
     }
   }
-  const disabled = running || busy || locked || !state;
+  const disabled = running || busy || locked || !state || !!review;
+  const turns = [
+    ...(state?.previous ?? []),
+    { prompt: state?.prompt, answer: state?.output },
+  ];
+  const empty = !state?.prompt && !state?.output;
   return (
     <section className="workbench dsh-view">
-      <div className="row">
+      <div className="bar">
+        <MessageSquarePlus />
         <select
+          className="grow"
           disabled={disabled}
           value={resume ? "resume" : "new"}
           aria-label={zh ? "会话" : "Session"}
@@ -143,84 +200,206 @@ export default function DshView({
           <option value="new">{zh ? "新会话" : "New session"}</option>
           {(state?.session || resume) && (
             <option value="resume">
-              {zh ? "继续会话" : "Resume"} {state?.session.slice(-8)}
+              {zh ? "继续会话" : "Resume"} · {state?.session.slice(-8)}
             </option>
           )}
         </select>
-        <input
-          disabled={disabled || resume}
-          placeholder={zh ? "工作区相对目录" : "Workspace subdirectory"}
-          value={path}
-          onChange={(e) => setPath(e.target.value)}
-        />
-        <input
-          disabled={disabled || resume}
-          maxLength={200}
-          placeholder={zh ? "角色，例如代码审阅者" : "Role, e.g. reviewer"}
-          value={role}
-          onChange={(e) => setRole(e.target.value)}
+        <small className="access">
+          <ShieldCheck />
+          {zh ? "只读" : "Read only"}
+        </small>
+        <Tool
+          icon={Settings2}
+          label={zh ? "目录与角色" : "Folder and role"}
+          onClick={() => setSettings(!settings)}
+          aria-pressed={settings}
         />
       </div>
-      <div className="row">
-        <select
-          className="grow"
-          disabled={disabled}
-          aria-label={zh ? "授权笔记" : "Authorized note"}
-          value={noteId}
-          onChange={(e) => setNote(e.target.value)}
-        >
-          <option value="">{zh ? "不附加笔记" : "No note attached"}</option>
-          {notes.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.text.slice(0, 50) || n.id.slice(-8)}
-            </option>
-          ))}
-        </select>
-        <span role="status">
-          {state ? labels[state.status][zh ? 0 : 1] : "…"}{" "}
-          {running && state.step > 0 ? state.step : ""}
-        </span>
-      </div>
-      {error && (
-        <div role="alert">
-          {zh
-            ? "请检查目录、笔记授权及应用状态。"
-            : "Check directory, note access and app status."}
+      {settings && (
+        <div className="bar config">
+          <Folder />
+          <input
+            className="field grow"
+            disabled={disabled || resume}
+            placeholder={zh ? "工作区相对目录" : "Workspace subdirectory"}
+            value={path}
+            onChange={(e) => setPath(e.target.value)}
+          />
+          <input
+            className="field grow"
+            disabled={disabled || resume}
+            maxLength={200}
+            placeholder={zh ? "角色，例如代码审阅者" : "Role, e.g. reviewer"}
+            value={role}
+            onChange={(e) => setRole(e.target.value)}
+          />
         </div>
       )}
-      <pre className="list">{state?.output}</pre>
-      <textarea
-        disabled={disabled}
-        rows={3}
-        maxLength={32000}
-        style={{ flex: "none" }}
-        placeholder={
-          zh
-            ? "输入只读任务，使用本机 DeepSeek Harness"
-            : "Read-only task for local DeepSeek Harness"
-        }
-        value={prompt}
-        onChange={(e) => setPrompt(e.target.value)}
-      />
-      <div className="row">
-        <button
-          className="primary"
-          disabled={
-            busy ||
-            (!running &&
-              (disabled || !prompt.trim() || (!!noteId && !selected)))
-          }
-          onClick={() => void send()}
-        >
-          {running ? (zh ? "停止" : "Stop") : zh ? "发送" : "Send"}
-        </button>
-        <button
-          disabled={locked || state?.status !== "done" || !state.output}
-          onClick={() => setError(!spawn("notes", state!.output))}
-        >
-          {zh ? "写入新笔记" : "Create note from result"}
-        </button>
+      <div className="scroll conversation" ref={conversation}>
+        {empty ? (
+          <div className="welcome">
+            <Bot />
+            <b>
+              {zh ? "想在工作区里做什么？" : "What would you like to explore?"}
+            </b>
+            <div className="suggestions">
+              {(zh
+                ? ["梳理项目结构", "审阅最近改动", "总结所选笔记"]
+                : ["Explore project", "Review changes", "Summarize note"]
+              ).map((label) => (
+                <button
+                  key={label}
+                  disabled={disabled}
+                  onClick={() => setPrompt(label)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          turns.map(({ prompt: question, answer }, index) => (
+            <article key={index}>
+              {question && <div className="question">{question}</div>}
+              {answer && (
+                <>
+                  <div className="entry">
+                    <Bot />
+                    <b className="grow">DeepSeek</b>
+                    <Tool
+                      icon={Copy}
+                      label={zh ? "复制回答" : "Copy answer"}
+                      onClick={() =>
+                        void navigator.clipboard
+                          .writeText(answer)
+                          .catch(() => setError(true))
+                      }
+                    />
+                    <Tool
+                      icon={FilePlus2}
+                      label={zh ? "写入新笔记" : "Create note from result"}
+                      disabled={
+                        locked || (running && index === turns.length - 1)
+                      }
+                      onClick={() => setError(!spawn("notes", answer))}
+                    />
+                  </div>
+                  <Preview text={answer} />
+                </>
+              )}
+            </article>
+          ))
+        )}
+        {error && (
+          <div role="alert">
+            {zh
+              ? "请检查目录、笔记授权与应用状态。"
+              : "Check directory, note access and app status."}
+          </div>
+        )}
       </div>
+      {review ? (
+        <div
+          className="composer permission"
+          role="group"
+          aria-label={zh ? "发送确认" : "Review task"}
+        >
+          <b>
+            {zh
+              ? "允许本会话只读访问并发送给已配置的模型？"
+              : "Allow read-only access and send to the configured model for this session?"}
+          </b>
+          <div className="cut" title={review.path}>
+            {review.path || (zh ? "工作区根目录" : "Workspace root")}
+            {review.noteId &&
+              " · " +
+                (zh ? "附加笔记全文 " : "Entire note ") +
+                review.noteText.slice(0, 60)}
+          </div>
+          <div className="entry">
+            <button onClick={() => setReview(undefined)}>
+              {zh ? "取消" : "Cancel"}
+            </button>
+            <button
+              className="primary"
+              disabled={locked || busy}
+              onClick={() => void send(true)}
+            >
+              {zh ? "允许并发送" : "Allow and send"}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="composer">
+          <textarea
+            disabled={disabled}
+            rows={2}
+            maxLength={32000}
+            placeholder={
+              zh
+                ? "输入任务，Enter 发送，Shift + Enter 换行"
+                : "Enter to send, Shift + Enter for newline"
+            }
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.nativeEvent.isComposing &&
+                !e.shiftKey
+              ) {
+                e.preventDefault();
+                if (prompt.trim() && !disabled) void send();
+              }
+            }}
+          />
+          <div className="entry">
+            <button
+              className="cut"
+              onClick={() => setSettings(!settings)}
+              title={path}
+            >
+              <Folder />
+              <span className="cut">
+                {path || (zh ? "工作区" : "Workspace")}
+              </span>
+            </button>
+            <Paperclip />
+            <select
+              className="grow"
+              disabled={disabled}
+              aria-label={zh ? "授权笔记" : "Authorized note"}
+              value={noteId}
+              onChange={(e) => setNote(e.target.value)}
+            >
+              <option value="">{zh ? "附加笔记" : "Attach note"}</option>
+              {notes.map((n) => (
+                <option key={n.id} value={n.id}>
+                  {n.text.slice(0, 50) || n.id.slice(0, 8)}
+                </option>
+              ))}
+            </select>
+            <small
+              role="status"
+              title={state ? labels[state.status][zh ? 0 : 1] : ""}
+            >
+              {state ? labels[state.status][zh ? 0 : 1] : "…"}
+              {running && state.step > 0 ? " · " + state.step : ""}
+            </small>
+            <Tool
+              className="primary"
+              icon={running ? Square : ArrowUp}
+              label={running ? (zh ? "停止" : "Stop") : zh ? "发送" : "Send"}
+              disabled={
+                busy ||
+                (!running &&
+                  (disabled || !prompt.trim() || (!!noteId && !selected)))
+              }
+              onClick={() => void send()}
+            />
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -1,3 +1,19 @@
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bookmark,
+  BookmarkCheck,
+  Clock3,
+  Globe2,
+  History,
+  House,
+  LockKeyhole,
+  RotateCw,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
+import { Tool } from "./Workbench";
 import { useState, useRef, useEffect } from "react";
 import { usePreferences } from "./preferences";
 import type { AppViewProps } from "./appViews";
@@ -13,7 +29,22 @@ interface WebviewTag extends HTMLElement {
   reload(): void;
 }
 import "./workbench.css";
-function urlOf(value: string) {
+// Adapted from Cate browserUrl.ts (MIT). Restrict the guest to web schemes.
+function urlOf(value: string, search = false) {
+  if (
+    !value ||
+    /^(file|data|javascript|about):/i.test(value) ||
+    /^[\\/]/.test(value)
+  )
+    return "";
+  if (
+    search &&
+    !/^https?:\/\//i.test(value) &&
+    (/\s/.test(value) || (!/[.:]/.test(value) && value !== "localhost"))
+  )
+    return "https://www.bing.com/search?q=" + encodeURIComponent(value);
+  if (/^(localhost|127\.0\.0\.1)(:|\/|$)/i.test(value))
+    value = "http://" + value;
   try {
     const url = new URL(value.includes("://") ? value : "https://" + value);
     return ["https:", "http:"].includes(url.protocol) &&
@@ -41,6 +72,45 @@ export default function BrowserView({
   const [back, setBack] = useState(false);
   const [forward, setForward] = useState(false);
   const [loading, setLoading] = useState(false);
+  const storageKey = JSON.stringify(["browser", workspaceId, canvasId, id]);
+  function restore(name: string): string[] {
+    try {
+      const data: unknown = JSON.parse(
+        localStorage.getItem(storageKey + name) ?? "[]",
+      );
+      return Array.isArray(data)
+        ? data
+            .filter((v) => typeof v === "string" && urlOf(v) === v)
+            .slice(0, 60)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+  const [recent, setRecent] = useState(() => restore("recent"));
+  const [saved, setSaved] = useState(() => restore("saved"));
+  const [panel, setPanel] = useState<"home" | "history" | "page">(
+    text ? "page" : "home",
+  );
+  const [storageError, setStorageError] = useState(false);
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey + "recent", JSON.stringify(recent));
+      localStorage.setItem(storageKey + "saved", JSON.stringify(saved));
+    } catch {
+      setStorageError(true);
+    }
+  }, [storageKey, recent, saved]);
+  const input = useRef<HTMLInputElement>(null);
+  function visit(value: string) {
+    const url = urlOf(value.trim(), true);
+    setFailed(!url);
+    if (!url || !guest.current || locked) return;
+    setAddress(url);
+    setPanel("page");
+    if (url === displayed.current) guest.current.reload();
+    else guest.current.src = url;
+  }
   const displayed = useRef("");
   const save = useRef(commit);
   save.current = commit;
@@ -52,6 +122,7 @@ export default function BrowserView({
       const url = view.getURL();
       if (!urlOf(url)) return;
       displayed.current = url;
+      setRecent((rows) => [url, ...rows.filter((v) => v !== url)].slice(0, 60));
       setAddress(url);
       setBack(view.canGoBack());
       setForward(view.canGoForward());
@@ -86,62 +157,184 @@ export default function BrowserView({
     if (!view || displayed.current === text) return;
     if (!text) {
       view.removeAttribute("src");
+      setPanel("home");
       displayed.current = "";
       return;
     }
-    if (urlOf(text)) view.src = urlOf(text);
+    if (urlOf(text)) {
+      setPanel("page");
+      view.src = urlOf(text);
+    }
   }, [text]);
+  const marked = saved.includes(text);
+  const home = panel === "home";
+  const links = panel === "history" ? recent : saved;
   return (
     <section className="workbench browser-view">
       <form
-        className="row"
+        className="bar address"
         onSubmit={(e) => {
           e.preventDefault();
-          const url = urlOf(address.trim());
-          setFailed(!url);
-          if (url && guest.current) guest.current.src = url;
+          visit(address);
         }}
       >
-        <button
-          type="button"
-          aria-label={zh ? "后退" : "Back"}
-          disabled={!back || locked}
-          onClick={() => guest.current?.goBack()}
-        >
-          ←
-        </button>
-        <button
-          type="button"
-          aria-label={zh ? "前进" : "Forward"}
-          disabled={!forward || locked}
-          onClick={() => guest.current?.goForward()}
-        >
-          →
-        </button>
-        <input
-          disabled={locked}
-          value={address}
-          placeholder={zh ? "输入网址" : "Enter URL"}
-          onChange={(e) => setAddress(e.target.value)}
+        <Tool
+          icon={ArrowLeft}
+          label={zh ? "后退" : "Back"}
+          disabled={locked || (!back && (!text || panel === "page"))}
+          onClick={() => {
+            if (panel !== "page") {
+              setPanel("page");
+              setAddress(text);
+            } else guest.current?.goBack();
+          }}
         />
-        <button disabled={locked} className="primary">
-          {zh ? "访问" : "Go"}
-        </button>
-        <button
-          type="button"
-          aria-label={loading ? (zh ? "停止" : "Stop") : zh ? "刷新" : "Reload"}
-          disabled={!text || locked}
+        <Tool
+          icon={ArrowRight}
+          label={zh ? "前进" : "Forward"}
+          disabled={!forward || locked}
+          onClick={() => {
+            setPanel("page");
+            guest.current?.goForward();
+          }}
+        />
+        <Tool
+          icon={loading ? X : RotateCw}
+          label={loading ? (zh ? "停止" : "Stop") : zh ? "刷新" : "Reload"}
+          disabled={locked || (!text && !loading)}
+          onClick={() => {
+            setPanel("page");
+            if (loading) guest.current?.stop();
+            else guest.current?.reload();
+          }}
+        />
+        <Tool
+          icon={House}
+          label={zh ? "起始页" : "Home"}
+          onClick={() => {
+            setAddress("");
+            setPanel("home");
+            input.current?.focus();
+          }}
+        />
+        <label className="location grow">
+          {address.startsWith("https:") ? <LockKeyhole /> : <Search />}
+          <input
+            ref={input}
+            className="grow"
+            disabled={locked}
+            value={address}
+            onFocus={(e) => e.target.select()}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder={
+              zh ? "搜索 Bing 或输入网址" : "Search Bing or enter URL"
+            }
+          />
+          <Tool
+            icon={marked ? BookmarkCheck : Bookmark}
+            label={
+              marked
+                ? zh
+                  ? "取消收藏"
+                  : "Remove bookmark"
+                : zh
+                  ? "收藏"
+                  : "Bookmark"
+            }
+            disabled={locked || !text || panel !== "page"}
+            aria-pressed={marked}
+            onClick={() =>
+              setSaved(
+                marked
+                  ? saved.filter((v) => v !== text)
+                  : [text, ...saved].slice(0, 60),
+              )
+            }
+          />
+        </label>
+        <Tool
+          icon={History}
+          label={zh ? "浏览历史" : "History"}
+          aria-pressed={panel === "history"}
           onClick={() =>
-            loading ? guest.current?.stop() : guest.current?.reload()
+            setPanel(panel === "history" ? (text ? "page" : "home") : "history")
           }
-        >
-          {loading ? "×" : "↻"}
-        </button>
+        />
       </form>
-      {failed && (
-        <span role="alert">{zh ? "无法打开该网址" : "Unable to open URL"}</span>
+      {(failed || storageError) && (
+        <span role="alert">
+          {storageError
+            ? zh
+              ? "本地记录保存失败"
+              : "Local storage failed"
+            : zh
+              ? "无法打开网址，请检查地址和网络"
+              : "Check address and connection"}
+        </span>
       )}
-      <div ref={host} inert={locked} style={{ flex: 1, minHeight: 80 }} />
+      {panel !== "page" && (
+        <div className="scroll start-page">
+          {home && (
+            <div className="welcome">
+              <Globe2 />
+              <b>{zh ? "快速访问" : "Quick access"}</b>
+              <div className="suggestions">
+                {["github.com", "developer.mozilla.org", "deepseek.com"].map(
+                  (site) => (
+                    <button key={site} onClick={() => visit(site)}>
+                      {site}
+                    </button>
+                  ),
+                )}
+              </div>
+            </div>
+          )}
+          {(!home || links.length > 0) && (
+            <div className="entry">
+              <b className="grow">
+                {home
+                  ? zh
+                    ? "收藏"
+                    : "Bookmarks"
+                  : zh
+                    ? "浏览历史"
+                    : "Browsing history"}
+              </b>
+              {!home && (
+                <Tool
+                  icon={Trash2}
+                  label={zh ? "清空历史" : "Clear history"}
+                  disabled={locked || !links.length}
+                  onClick={() => setRecent([])}
+                />
+              )}
+            </div>
+          )}
+          {!links.length && !home && (
+            <div className="empty">
+              {zh ? "暂无浏览记录" : "No history yet"}
+            </div>
+          )}
+          {links.map((url) => (
+            <button
+              className="full"
+              key={url}
+              title={url}
+              disabled={locked}
+              onClick={() => visit(url)}
+            >
+              <Clock3 />
+              <span className="cut">{url}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        hidden={panel !== "page"}
+        ref={host}
+        inert={locked}
+        style={{ flex: 1, minHeight: 0 }}
+      />
     </section>
   );
 }

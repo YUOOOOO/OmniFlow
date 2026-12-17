@@ -1,6 +1,6 @@
 import { _electron } from "playwright";
 import electronPath from "electron";
-import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { env } from "node:process";
@@ -33,6 +33,7 @@ try {
   );
   const root = join(profile, "default-workspace");
   for (const dir of ["alpha", "beta"]) mkdirSync(join(root, dir));
+  writeFileSync(join(root, "alpha", "review.md"), "Preview text");
   const create = async (pattern) => {
     await page.mouse.dblclick(340, 235);
     await page
@@ -44,6 +45,11 @@ try {
   const files = page.locator(".files-view");
   await files.getByText("alpha", { exact: false }).click();
   await files.locator("b").filter({ hasText: "alpha" }).waitFor();
+  await files.getByText("review.md").waitFor();
+  await files.locator(".tree").press("ArrowDown");
+  await files.locator(".tree").press("Enter");
+  await files.getByText("Preview text").waitFor();
+  await files.getByRole("button", { name: /关闭预览|Close preview/ }).click();
   await files.getByText("Git", { exact: true }).click();
   await page.locator(".git-view").waitFor();
   assert.equal(
@@ -88,6 +94,17 @@ try {
       .querySelectorAll("webview")[1]
       .getURL()
       .endsWith("/first"),
+  );
+  await browser.getByRole("button", { name: /浏览历史|History/ }).click();
+  await browser
+    .locator(".start-page")
+    .getByText(url + "/second")
+    .click();
+  await page.waitForFunction(() =>
+    globalThis.document
+      .querySelectorAll("webview")[1]
+      .getURL()
+      .endsWith("/second"),
   );
   assert.deepEqual(
     await app.evaluate(({ webContents }) =>

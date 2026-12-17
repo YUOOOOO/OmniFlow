@@ -62,6 +62,17 @@ function restore(file: string): DshState {
       return {
         ...initial,
         ...state,
+        prompt: typeof state.prompt === "string" ? state.prompt : "",
+        previous: Array.isArray(state.previous)
+          ? state.previous
+              .filter(
+                (item) =>
+                  record(item) &&
+                  typeof item.prompt === "string" &&
+                  typeof item.answer === "string",
+              )
+              .slice(-20)
+          : [],
         status:
           state.status === "running"
             ? "interrupted"
@@ -168,7 +179,24 @@ export class Harness {
           job.state.path === input.path &&
           job.state.role === input.role,
       );
+    const previous = session ? [...(job.state.previous ?? [])] : [];
+    if (session && (job.state.output || job.state.prompt))
+      previous.push({
+        prompt: job.state.prompt ?? "",
+        answer: job.state.output,
+      });
+    let size = 0;
+    const recent = previous
+      .slice(-20)
+      .reverse()
+      .filter((turn) => {
+        size += turn.prompt.length + turn.answer.length;
+        return size <= 2 * limit;
+      })
+      .reverse();
     job.state = {
+      prompt: input.prompt,
+      previous: recent,
       status: "running",
       session,
       path: input.path,

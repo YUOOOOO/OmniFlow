@@ -1,81 +1,407 @@
 .workbench {
+  --tint: color-mix(in srgb, var(--focus) 10%, var(--card));
+  --positive: #18754c;
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
   overflow: auto;
-  gap: 8px;
-  padding: 12px;
+  background: var(--card);
   color: var(--ink);
   font: 14px/1.5 system-ui;
-  background: var(--card);
-  user-select: text;
-  box-sizing: border-box;
+  scrollbar-width: thin;
+  container-type: inline-size;
 }
-.workbench .row {
+:root[data-theme="dark"] .workbench {
+  --positive: #77d7ad;
+}
+.workbench * {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+}
+.workbench :is(.bar, .entry, .location, .access, summary, .suggestions) {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
-}
-.workbench :is(input, textarea, select, button) {
-  font: inherit;
-  border: 1px solid var(--dot);
-  background: var(--surface);
-  color: inherit;
-  padding: 5px 9px;
-  border-radius: 7px;
   min-width: 0;
-  max-width: 100%;
+  flex: none;
 }
-.workbench :is(input, textarea),
+.workbench .bar {
+  padding: 5px 10px;
+  border-bottom: 1px solid var(--dot);
+  background: var(--card);
+}
+.workbench .bottom {
+  border-top: 1px solid var(--dot);
+  border-bottom: 0;
+  background: var(--surface);
+  padding-block: 7px;
+}
 .workbench .grow {
   flex: 1;
-  min-width: 70px;
+  min-width: 0;
 }
-.workbench button {
+.workbench .cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.workbench svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke-width: 1.8;
+}
+.workbench :is(input, select, textarea, button) {
+  appearance: auto;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: none;
+  min-width: 0;
+  margin: 0;
+}
+.workbench :is(input, select) {
+  height: 28px;
+  padding-inline: 4px;
+}
+.workbench option {
+  background: var(--card);
+}
+.workbench small {
+  font: 12px/1.4 system-ui;
+  color: var(--muted);
+}
+.app-window .workbench button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   cursor: pointer;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-align: left;
+  min-height: 28px;
+  height: auto;
+  width: auto;
+  padding: 4px 7px;
+  border-radius: 6px;
+  color: var(--control);
+  line-height: 20px;
+  max-width: 100%;
 }
-.workbench button:hover {
+.app-window .workbench button:enabled:hover {
   background: var(--hover);
+  color: var(--focus);
 }
-.workbench button:disabled {
-  opacity: 0.55;
+.app-window .workbench button:disabled {
+  opacity: 0.5;
   cursor: default;
 }
-.workbench .primary {
+.workbench :is(input, button, select, textarea):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.workbench .scroll {
+  flex: 1;
+  min-height: 50px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.app-window .workbench :is(.full, .entry button.grow) {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 5px 12px;
+  border-radius: 0;
+}
+.workbench .field,
+.workbench .location {
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--dot);
+  background: var(--surface);
+}
+.app-window
+  .workbench
+  :is(button[aria-pressed="true"], button[aria-selected="true"]) {
   color: var(--focus);
-  border-color: currentColor;
+  background: var(--tint);
+}
+.app-window .workbench .primary {
+  background: var(--focus);
+  color: var(--card);
+  font-weight: 600;
+  padding-inline: 12px;
+}
+.workbench .tabs button {
+  font-weight: 550;
+  padding-inline: 12px;
+}
+.workbench .tabs small,
+.workbench summary small {
+  background: var(--hover);
+  padding: 0 6px;
+  border-radius: 12px;
+  color: inherit;
+}
+.workbench :is(summary, .search) {
+  padding: 5px 12px;
+  background: var(--surface);
+  font-size: 13px;
+  color: var(--control);
+}
+.workbench summary {
+  cursor: pointer;
   font-weight: 600;
 }
-.workbench .list {
-  flex: 1;
-  overflow: auto;
-  min-height: 62px;
-  border-block: 1px solid var(--dot);
-  padding-block: 5px;
+.workbench details:not([open]) summary svg {
+  transform: rotate(-90deg);
 }
-.workbench .list .row {
-  padding: 3px 0;
+.workbench .entry {
+  padding-right: 8px;
 }
-.workbench .list button {
-  background: transparent;
-  border: 0;
-  text-align: left;
-}
-.workbench .list button:hover {
+.workbench .entry:hover {
   background: var(--hover);
 }
-.workbench pre {
+.workbench .change,
+.workbench .folder,
+.workbench .bar > svg,
+.workbench .access {
+  color: var(--focus);
+}
+.workbench .patch {
+  font:
+    13px/1.45 Consolas,
+    monospace;
+  user-select: text;
+}
+.patch :is(.meta, .added, .deleted),
+.patch div:has(> code) {
+  display: flex;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font:
-    14px/1.6 Consolas,
-    monospace;
-  margin: 0;
-  overflow: auto;
+}
+.patch span {
+  min-width: 38px;
+  text-align: right;
+  color: var(--muted);
+  padding-right: 9px;
+  user-select: none;
+}
+.patch .added {
+  background: color-mix(in srgb, var(--positive) 12%, transparent);
+  color: var(--positive);
+}
+.patch .deleted {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.patch .meta {
+  background: var(--surface);
+  color: var(--muted);
+}
+.workbench .split,
+.workbench .preview {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   min-height: 60px;
 }
+.workbench .tree {
+  padding: 5px 0;
+  outline: none;
+}
+.workbench .tree i {
+  width: 16px;
+}
+.workbench .tree svg {
+  color: var(--muted);
+}
+.workbench .tree .folder {
+  fill: var(--tint);
+  color: var(--focus);
+}
+.workbench .preview {
+  border-left: 1px solid var(--dot);
+  flex-direction: column;
+  flex: 2;
+}
+.workbench pre {
+  margin: 0;
+  padding: 10px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+  font:
+    14px/1.55 Consolas,
+    monospace;
+}
+.workbench .address {
+  gap: 0;
+  padding: 6px;
+  background: var(--surface);
+}
+.workbench .location {
+  background: var(--card);
+  border-radius: 20px;
+  margin-inline: 4px;
+  padding-right: 3px;
+  color: var(--muted);
+  gap: 1px;
+}
+.workbench .location input {
+  color: var(--ink);
+  font-size: 13px;
+  outline: none;
+}
+.workbench :is(.location, .composer):focus-within {
+  border-color: var(--focus);
+}
+.workbench .start-page {
+  padding: 12px 6%;
+  background: linear-gradient(140deg, var(--tint), transparent 75%);
+}
+.workbench :is(.empty, .welcome) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 100%;
+  padding: 10px;
+  text-align: center;
+  color: var(--muted);
+}
+.workbench .welcome:has(+ *) {
+  min-height: auto;
+}
+.workbench .welcome > svg {
+  width: 36px;
+  height: 36px;
+  color: var(--focus);
+  stroke-width: 1.6;
+}
+.workbench .welcome b {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+.workbench .conversation {
+  padding: 4px 14px;
+  user-select: text;
+}
+.workbench .conversation article {
+  max-width: 780px;
+  margin: 10px auto;
+  overflow-wrap: anywhere;
+}
+.workbench .conversation .md-preview {
+  padding: 0;
+  overflow: visible;
+}
+.workbench .question {
+  white-space: pre-wrap;
+  background: var(--tint);
+  width: fit-content;
+  max-width: 85%;
+  margin: 6px 0 12px auto;
+  padding: 9px 14px;
+  border-radius: 15px 15px 3px 15px;
+}
+.workbench .suggestions {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.app-window .workbench .suggestions button {
+  border-radius: 16px;
+  border: 1px solid var(--dot);
+  font-size: 13px;
+  padding-inline: 10px;
+}
+.workbench .composer {
+  flex: none;
+  margin: 5px 12px 12px;
+  padding: 8px;
+  border: 1px solid var(--dot);
+  border-radius: 13px;
+  box-shadow: var(--shadow);
+}
+.workbench .composer textarea {
+  display: block;
+  resize: none;
+  width: 100%;
+  outline: none;
+  padding: 2px 6px;
+  font-size: 14px;
+}
+.workbench .composer .entry {
+  padding: 0;
+  gap: 4px;
+  font-size: 13px;
+}
+.workbench .composer .entry:hover {
+  background: transparent;
+}
+.workbench .composer small {
+  max-width: 35%;
+  max-height: 54px;
+  overflow: auto;
+}
+.app-window .workbench .composer .primary {
+  border-radius: 50%;
+  min-width: 30px;
+  height: 30px;
+  padding: 0;
+}
 .workbench [role="alert"] {
+  padding: 8px 12px;
   color: var(--danger);
+  font-size: 13px;
+}
+@container (max-width:540px) {
+  .split[data-preview="true"] .tree {
+    display: none;
+  }
+  .workbench .bar {
+    gap: 3px;
+    padding-inline: 5px;
+  }
+  .app-window .workbench button {
+    padding-inline: 5px;
+  }
+  .workbench .welcome {
+    gap: 6px;
+    padding: 2px;
+  }
+  .workbench .welcome b {
+    font-size: 16px;
+  }
+  .workbench .welcome > svg {
+    width: 26px;
+    height: 26px;
+  }
+  .workbench .composer {
+    margin: 4px 7px 7px;
+  }
+  .workbench .composer textarea {
+    height: 36px;
+  }
+  .dsh-view .suggestions button:nth-child(3) {
+    display: none;
+  }
+}
+
+.workbench .permission {
+  overflow-wrap: anywhere;
+  background: var(--surface);
+}
+.workbench .permission .entry {
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.app-window .workbench .permission .primary {
+  border-radius: 6px;
+  padding: 4px 12px;
 }

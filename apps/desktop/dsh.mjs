@@ -77,10 +77,19 @@ try {
   page.setDefaultTimeout(20000);
   await page.locator(".react-flow__pane").waitFor();
   await app.evaluate(({ BrowserWindow }) =>
-    BrowserWindow.getAllWindows()[0].setSize(1400, 900),
+    BrowserWindow.getAllWindows()[0].setSize(1560, 1000),
   );
   const root = join(profile, "default-workspace");
-  page.on("dialog", (dialog) => dialog.accept());
+  await page.evaluate(() => {
+    globalThis.confirm = () => {
+      throw new Error("Unexpected native confirmation");
+    };
+  });
+  const dialogs = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.type());
+    void dialog.dismiss();
+  });
   for (const [index, dir] of ["alpha", "beta"].entries()) {
     mkdirSync(join(root, dir));
     await page.mouse.dblclick(index ? 1020 : 340, index ? 690 : 250);
@@ -89,22 +98,32 @@ try {
       .filter({ hasText: /DeepSeek/ })
       .click();
     const panel = page.locator(".dsh-view").nth(index);
+    await panel
+      .getByRole("button", { name: /目录与角色|Folder and role/ })
+      .click();
     await panel.locator("input").first().fill(dir);
     await panel.locator("input").last().fill("ReviewRole");
     await panel.locator("textarea").fill("OnlyLocal" + dir);
-    await panel.locator("button").first().click();
+    await panel.getByRole("button", { name: /发送|Send/ }).click();
+    await panel
+      .getByRole("button", { name: /允许并发送|Allow and send/ })
+      .click();
     if (index) {
-      await panel.getByText(/停止|Stop/).click();
+      await panel.getByRole("button", { name: /停止|Stop/ }).click();
       await panel.getByText(/已停止|Stopped/).waitFor();
+      assert.deepEqual(dialogs, []);
       await app.close();
       app = await launch();
       const reopened = await app.firstWindow();
       await reopened
         .locator(".dsh-view")
         .filter({ hasText: /已完成|Completed/ })
-        .locator("pre")
+        .locator(".md-preview")
+        .last()
         .filter({ hasText: "OmniFlowLocalResult" })
         .waitFor();
+      await reopened.getByText("OnlyLocalalpha", { exact: true }).waitFor();
+      await reopened.getByText("ResumeAlpha", { exact: true }).waitFor();
       continue;
     }
     await panel
@@ -121,16 +140,25 @@ try {
           body.includes("ReviewRole") && body.includes("OnlyLocalalpha"),
       ),
     );
-    await panel.locator("button").last().click();
+    await panel
+      .getByRole("button", { name: /写入新笔记|Create note from result/ })
+      .click();
     await page.locator(".md-note").waitFor();
     await page.mouse.click(680, 600);
     await page.keyboard.press("Control+z");
     await page.locator(".md-note").waitFor({ state: "detached" });
     await page.keyboard.press("Control+Shift+z");
     await page.locator(".md-note").waitFor();
+    await panel.locator("textarea").fill("Follow up");
+    await panel.getByRole("button", { name: /发送|Send/ }).click();
+    await panel.getByText(/执行中|Running/).waitFor();
+    await panel.getByText(/已完成|Completed/).waitFor({ timeout: 90000 });
     await panel.locator("select").last().selectOption({ index: 1 });
     await panel.locator("textarea").fill("ResumeAlpha");
-    await panel.locator("button").first().click();
+    await panel.getByRole("button", { name: /发送|Send/ }).click();
+    await panel
+      .getByRole("button", { name: /允许并发送|Allow and send/ })
+      .click();
     await panel.getByText(/执行中|Running/).waitFor();
     await panel.getByText(/已完成|Completed/).waitFor({ timeout: 90000 });
     assert.ok(

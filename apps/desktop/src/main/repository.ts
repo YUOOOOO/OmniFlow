@@ -50,8 +50,45 @@ export async function repository(
         .map((row) => ({ path: row.slice(3), status: row.slice(0, 2) }))
         .filter((item) => !item.path.startsWith(".omniflow/"));
     };
+    let history: GitState["history"];
     let diff = "";
     switch (input.action) {
+      case "history": {
+        const fields = (
+          await run(
+            "log",
+            "--all",
+            "-60",
+            "-z",
+            "--format=%H%x00%s%x00%an%x00%as",
+          )
+        ).split("\0");
+        history = [];
+        for (let i = 0; i + 3 < fields.length; i += 4)
+          history.push({
+            hash: fields[i],
+            subject: fields[i + 1],
+            author: fields[i + 2],
+            date: fields[i + 3],
+          });
+        break;
+      }
+      case "show":
+        check(/^[0-9a-f]{40,64}$/.test(value));
+        diff = await run(
+          "show",
+          "--no-ext-diff",
+          "--no-textconv",
+          "--format=",
+          value,
+          "--",
+        );
+        break;
+      case "createBranch":
+        check(value && !value.startsWith("-"));
+        await run("check-ref-format", "--branch", value);
+        await run("switch", "-c", value);
+        break;
       case "status":
         break;
       case "pull":
@@ -105,7 +142,7 @@ export async function repository(
       .trim()
       .split(/\r?\n/)
       .filter(Boolean);
-    return { branch, branches, changes: await status(), diff };
+    return { branch, branches, changes: await status(), diff, history };
   } finally {
     pending.delete(cwd);
   }

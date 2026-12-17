@@ -15,6 +15,7 @@ const updates: UpdateBridge = {
 };
 contextBridge.exposeInMainWorld("updates", updates);
 const workspace: WorkspaceBridge = {
+  preview: (input) => ipcRenderer.invoke("workspace:preview", input),
   files: (input) => ipcRenderer.invoke("workspace:files", input),
   dsh: (input) => ipcRenderer.invoke("workspace:dsh", input),
   dshEnabled: (value) => ipcRenderer.invoke("workspace:dshEnabled", value),

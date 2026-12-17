@@ -1,5 +1,5 @@
 import { layerState } from "@omniflow/core";
-import { readdir } from "node:fs/promises";
+import { open, readdir } from "node:fs/promises";
 import { appRequest, localPath } from "./paths";
 import {
   shell,
@@ -68,6 +68,24 @@ export function registerWorkspace(
   handle("search", (value) => store.search(value));
   handle("dshEnabled", (value) => harness.setEnabled(value));
   handle("dsh", (input) => harness.request(input));
+  handle("preview", async (input) => {
+    const { root } = store.appContext(appRequest(input), "files");
+    check(input && typeof input === "object" && "path" in input);
+    const file = await open(localPath(root, input.path, false), "r");
+    try {
+      const { size } = await file.stat();
+      if (size > 512 * 1024) return { size, text: null };
+      const bytes = Buffer.alloc(size);
+      const { bytesRead } = await file.read(bytes);
+      const content = bytes.subarray(0, bytesRead);
+      return {
+        size,
+        text: content.includes(0) ? null : content.toString("utf8"),
+      };
+    } finally {
+      await file.close();
+    }
+  });
   handle("files", async (input) => {
     const { root, node, nodes } = store.appContext(appRequest(input), "files");
     check(

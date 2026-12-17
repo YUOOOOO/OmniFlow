@@ -1,5 +1,9 @@
 # 复用清单
 
+## P12/P13 工作台视图
+
+[Cate bf56e4c](https://github.com/0-AI-UG/cate/tree/bf56e4c/src/shells/desktop/ui) MIT，附 Cate-LICENSE.txt。移植 workspace/repository/DiffRows.tsx 的分块渲染和 workspace/files/treeKeyboardNav.ts 的导航决策。Git 分区参考 SourceControlView，网页地址处理参考 browserUrl，网页只开放 HTTP(S)。沿用 OmniFlow 的主进程和 DSH 协议，回答复用 MarkdownNote 的预览。新增 lucide-react 0.564.0 提供图标，ISC，部分图标沿用 Feather MIT 许可。替换需要重新映射图标与尺寸。
+
 ## P12 终端
 
 参考 Cate bf56e4c 的 src/services/terminal/runtime/terminalService.ts 和 src/shells/desktop/ui/panels/terminal/TerminalView.tsx 的会话与视图分工。OmniFlow 独立实现本机 IPC 和按节点管理的进程。node-pty 1.1.0 提供 Windows ConPTY，@xterm/xterm 6.0.0 负责终端显示，@xterm/addon-fit 0.11.0 根据内容区域计算行列，均为 MIT。更换需要重新验证原生模块分发、键盘及窗口缩放。

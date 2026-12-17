@@ -69,7 +69,7 @@ const components: Components = {
   ),
   img: ({ alt, src }) => <span title={src}>{alt || src}</span>,
 };
-const Preview = memo(function Preview({ text }: { text: string }) {
+export const Preview = memo(function Preview({ text }: { text: string }) {
   return (
     <div className="md-preview" tabIndex={0}>
       <Markdown skipHtml remarkPlugins={[remarkGfm]} components={components}>

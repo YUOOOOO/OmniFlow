@@ -1,7 +1,26 @@
-import { useEffect, useState } from "react";
-import { usePreferences } from "./preferences";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ExternalLink,
+  File,
+  FileCode2,
+  FileText,
+  Folder,
+  FolderOpen,
+  GitBranch,
+  RefreshCw,
+  Search,
+  SquareTerminal,
+  X,
+} from "lucide-react";
 import type { AppViewProps } from "./appViews";
-import "./workbench.css";
+import { usePreferences } from "./preferences";
+import { isNavKey, resolveTreeNavAction, type NavRow } from "./treeKeyboardNav";
+import { Tool } from "./Workbench";
+type Entry = { name: string; folder: boolean };
 export default function FilesView({
   workspaceId,
   canvasId,
@@ -13,119 +32,263 @@ export default function FilesView({
   spawn,
 }: AppViewProps) {
   const { zh } = usePreferences();
-  const [entries, setEntries] = useState<{ name: string; folder: boolean }[]>(
-    [],
-  );
-  const [error, setError] = useState(false);
-  const [version, refresh] = useState(0);
+  const [dirs, setDirs] = useState<Record<string, Entry[]>>({});
+  const [expanded, setExpanded] = useState(new Set<string>());
+  const [active, select] = useState(text);
   const [query, setQuery] = useState("");
-  const parts = text.split("/").filter(Boolean);
-  useEffect(() => {
-    let active = true;
-    setError(false);
-    setEntries([]);
-    setQuery("");
-    async function load() {
-      if (!(await flush())) {
-        if (active) setError(true);
-        return;
-      }
-      const result = await window.workspace.files({
-        workspaceId,
-        canvasId,
-        id,
-        path: text,
-        open: false,
-      });
-      if (!active) return;
-      if (result.ok) setEntries(result.value);
-      else setError(true);
+  const [version, refresh] = useState(0);
+  const [error, setError] = useState(false);
+  const [preview, setPreview] = useState<{
+    path: string;
+    size: number;
+    text: string | null;
+  }>();
+  const tree = useRef<HTMLDivElement>(null);
+  const revision = useRef(0);
+  const target = { workspaceId, canvasId, id };
+  async function load(path: string) {
+    const current = revision.current;
+    if (!(await flush())) {
+      setError(true);
+      return;
     }
-    void load();
+    const res = await window.workspace.files({ ...target, path, open: false });
+    if (current !== revision.current) return;
+    if (!res.ok) {
+      setError(true);
+      return;
+    }
+    setDirs((old) => ({ ...old, [path]: res.value }));
+  }
+  useEffect(() => {
+    setDirs({});
+    setExpanded(new Set());
+    select(text);
+    setError(false);
+    setPreview(undefined);
+    setQuery("");
+    void load(text);
     return () => {
-      active = false;
+      revision.current++;
     };
   }, [workspaceId, canvasId, id, text, version]);
+  const rows: NavRow[] = [];
+  function append(parent: string, depth: number) {
+    for (const item of Object.hasOwn(dirs, parent) ? dirs[parent] : []) {
+      const path = parent ? parent + "/" + item.name : item.name;
+      if (!query || path.toLowerCase().includes(query.toLowerCase()))
+        rows.push({
+          path,
+          depth,
+          isDirectory: item.folder,
+          parentPath: parent,
+        });
+      if (item.folder && expanded.has(path)) append(path, depth + 1);
+    }
+  }
+  append(text, 0);
+  const row = rows.find((x) => x.path === active);
+  const directory = row?.isDirectory ? row.path : (row?.parentPath ?? text);
+  async function activate(path: string, move = false) {
+    select(path);
+    setPreview(undefined);
+    setError(false);
+    const index = rows.findIndex((x) => x.path === path);
+    if (index < 0) return;
+    tree.current?.children[index]?.scrollIntoView({ block: "nearest" });
+    if (move) return;
+    if (rows[index].isDirectory) {
+      const next = new Set(expanded);
+      if (next.has(path)) next.delete(path);
+      else {
+        next.add(path);
+        void load(path);
+      }
+      setExpanded(next);
+      return;
+    }
+    const result = await window.workspace.preview({ ...target, path });
+    if (result.ok) setPreview({ path, ...result.value });
+    else setError(true);
+  }
+  async function open(path: string) {
+    if (
+      window.confirm(
+        (zh ? "使用系统应用打开？ " : "Open in system app? ") + path,
+      )
+    )
+      setError(
+        !(await window.workspace.files({ ...target, path, open: true })).ok,
+      );
+  }
   return (
     <section className="workbench files-view">
-      <div className="row">
-        <button
-          disabled={locked || !text}
-          onClick={() => commit(parts.slice(0, -1).join("/"), true)}
-        >
-          ↑ {zh ? "上级" : "Up"}
-        </button>
-        <b className="grow" style={{ overflowWrap: "anywhere" }}>
-          {text || (zh ? "工作区" : "Workspace")}
+      <div className="bar">
+        <Tool
+          icon={ArrowUp}
+          disabled={!text || locked}
+          label={zh ? "上级目录" : "Parent folder"}
+          onClick={() => commit(text.split("/").slice(0, -1).join("/"), true)}
+        />
+        <FolderOpen />
+        <b className="cut grow" title={directory}>
+          {directory || (zh ? "工作区" : "Workspace")}
         </b>
-        <button onClick={() => refresh(version + 1)}>
-          {zh ? "刷新" : "Refresh"}
-        </button>
+        <Tool
+          icon={ChevronsDownUp}
+          label={zh ? "全部折叠" : "Collapse all"}
+          onClick={() => {
+            setExpanded(new Set());
+            select(text);
+            setPreview(undefined);
+          }}
+        />
+        <Tool
+          icon={RefreshCw}
+          label={zh ? "刷新" : "Refresh"}
+          onClick={() => refresh(version + 1)}
+        />
       </div>
-      <div className="row">
+      <div className="bar search">
+        <Search />
         <input
+          className="grow"
           type="search"
-          placeholder={zh ? "筛选当前目录" : "Filter this folder"}
+          placeholder={
+            zh ? "筛选已展开的文件和目录" : "Filter visible files and folders"
+          }
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
       {error && (
-        <span role="alert">
+        <div role="alert">
           {zh
-            ? "操作失败，请检查路径或应用启用状态"
-            : "Check path and enabled apps"}
-        </span>
+            ? "请检查路径、文件权限或应用启用状态"
+            : "Check path, permissions and enabled apps"}
+        </div>
       )}
-      <div className="list">
-        {entries
-          .filter((e) => e.name.toLowerCase().includes(query.toLowerCase()))
-          .map(({ folder, name }) => (
-            <div key={name} className="row">
+      <div
+        className="split"
+        data-preview={!!preview && preview.path === active}
+      >
+        <div
+          ref={tree}
+          className="scroll tree"
+          role="tree"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (!isNavKey(e.key)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const action = resolveTreeNavAction(e.key, rows, active, (path) =>
+              expanded.has(path),
+            );
+            if (action) void activate(action.path, action.type === "move");
+          }}
+        >
+          {rows.map(({ path, depth, isDirectory }) => {
+            const name = path.split("/").pop()!;
+            const opened = expanded.has(path);
+            const Icon = isDirectory
+              ? opened
+                ? FolderOpen
+                : Folder
+              : /\.(md|txt)$/i.test(name)
+                ? FileText
+                : /\.(js|tsx?|json|css|py|html)$/i.test(name)
+                  ? FileCode2
+                  : File;
+            return (
               <button
-                className="grow"
-                disabled={locked}
-                onClick={async () => {
-                  const path = [...parts, name].join("/");
-                  if (folder) return commit(path, true);
-                  if (
-                    window.confirm(
-                      (zh
-                        ? "使用系统默认应用打开文件？ "
-                        : "Open with system application? ") + path,
-                    )
-                  )
-                    setError(
-                      !(
-                        await window.workspace.files({
-                          workspaceId,
-                          canvasId,
-                          id,
-                          path,
-                          open: true,
-                        })
-                      ).ok,
-                    );
+                key={path}
+                role="treeitem"
+                aria-selected={path === active}
+                aria-expanded={isDirectory ? opened : undefined}
+                aria-level={depth + 1}
+                className="full"
+                tabIndex={-1}
+                title={path}
+                style={{ paddingLeft: 10 + depth * 16 }}
+                onClick={() => {
+                  tree.current?.focus();
+                  void activate(path);
+                }}
+                onDoubleClick={() => {
+                  if (locked) return;
+                  if (isDirectory) commit(path, true);
+                  else void open(path);
                 }}
               >
-                {folder ? "▸ " : "· "}
-                {name}
+                {isDirectory ? (
+                  opened ? (
+                    <ChevronDown />
+                  ) : (
+                    <ChevronRight />
+                  )
+                ) : (
+                  <i />
+                )}
+                <Icon className={isDirectory ? "folder" : ""} />
+                <span className="cut">{name}</span>
               </button>
+            );
+          })}
+          {!rows.length && Object.hasOwn(dirs, text) && (
+            <div className="empty">
+              {zh ? "没有可显示的文件" : "No files to show"}
             </div>
-          ))}
+          )}
+        </div>
+        {preview && preview.path === active && (
+          <div className="preview">
+            <div className="bar">
+              <b className="grow cut">{active.split("/").pop()}</b>
+              <small>{preview.size} B</small>
+              <Tool
+                icon={ExternalLink}
+                label={zh ? "系统打开" : "Open externally"}
+                disabled={locked}
+                onClick={() => void open(active)}
+              />
+              <Tool
+                icon={X}
+                label={zh ? "关闭预览" : "Close preview"}
+                onClick={() => {
+                  setPreview(undefined);
+                  tree.current?.focus();
+                }}
+              />
+            </div>
+            <pre className="scroll">
+              {preview.text ??
+                (zh
+                  ? "二进制或超过 512 KB，请用系统应用打开。"
+                  : "Binary or over 512 KB. Open externally.")}
+            </pre>
+          </div>
+        )}
       </div>
-      <div className="row">
-        {zh ? "当前目录打开为" : "Open folder in"}
-        {(["terminal", "git"] as const).map((type) => (
-          <button
-            className="primary"
-            disabled={locked}
-            key={type}
-            onClick={() => setError(!spawn(type, text))}
-          >
-            {type === "git" ? "Git" : zh ? "终端" : "Terminal"}
-          </button>
-        ))}
+      <div className="bar bottom">
+        <small className="grow cut">
+          {rows.length} {zh ? "项" : "items"}
+        </small>
+        <button
+          disabled={locked}
+          title={directory}
+          onClick={() => setError(!spawn("terminal", directory))}
+        >
+          <SquareTerminal />
+          {zh ? "终端" : "Terminal"}
+        </button>
+        <button
+          disabled={locked}
+          title={directory}
+          onClick={() => setError(!spawn("git", directory))}
+        >
+          <GitBranch />
+          Git
+        </button>
       </div>
     </section>
   );
