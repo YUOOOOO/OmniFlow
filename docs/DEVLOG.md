@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-17 · Codex · P12/P17 云端验证
+
+d0e3b7b 的 [Windows 运行 49949898320](https://github.com/YUOOOOO/OmniFlow/actions/runs/49949898320) 已通过隐藏 Electron 双终端测试、x64 两版打包、ConPTY 文件检查、旧版清单解析和静默升级，已上传 Windows-x64。已安装客户端内的交互、输入法与长输出仍待手验。
+
 ## 2026-12-17 · Codex · P12/P17 终端
 
 941e69d 的云端构建 49947585484 升级与上传通过。core 增加 terminal 清单，桌面应用中心、偏好、Canvas、appViews、TerminalView 和样式接入。main/terminals 由窗口持有，workspace-store 校验已保存节点，workspace-ipc 和 preload 传输输入输出，删除落库、停用和窗口关闭清理。更新 package、锁文件和 Windows 工作流，使用 node-pty 预编译文件。格式、lint、类型、77 项、源码构建通过。terminal.mjs 首次 Ctrl+C 后过早输入超时，等待新提示符后隐藏 Electron 两轮通过，含两目录、切画布、跨画布拒绝、刷新续用及停止，末轮覆盖停用。待验云端安装、长输出和中文输入法。回退 941e69d 保留终端占位及笔记设置。
