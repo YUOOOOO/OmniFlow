@@ -1,3 +1,4 @@
+import { useDrop, useLinks } from "./Transfers";
 import { useEffect, useState, useRef } from "react";
 import {
   ArrowDown,
@@ -111,6 +112,9 @@ export default function GitView({
     if (!locked) void run("status", "", text);
   }, [text, locked, id, workspaceId, canvasId]);
   const blocked = busy || locked;
+  const links = useLinks();
+  const incoming = links.pending.get(id);
+  const drop = useDrop(id, "directory", blocked || !!incoming);
   const changes = state?.changes ?? [];
   const staged = changes.filter((c) => !" ?".includes(c.status[0]));
   const work = changes.filter((c) => c.status[1] !== " ");
@@ -152,7 +156,26 @@ export default function GitView({
     );
   }
   return (
-    <section className="workbench git-view">
+    <section className="workbench git-view" {...drop}>
+      {incoming?.kind === "directory" && (
+        <div className="transfer-bar">
+          <span title={incoming.path}>{incoming.path}</span>
+          <button onClick={() => links.clear(id)}>
+            {zh ? "取消" : "Cancel"}
+          </button>
+          <button
+            disabled={blocked}
+            onClick={() => {
+              setTab(0);
+              setMessage("");
+              void run("status", "", incoming.path);
+              links.clear(id);
+            }}
+          >
+            {zh ? "打开仓库" : "Open repository"}
+          </button>
+        </div>
+      )}
       <form
         className="bar"
         onSubmit={(e) => {

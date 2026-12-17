@@ -1,3 +1,4 @@
+import { useLinks, useDrop } from "./Transfers";
 import {
   ArrowUp,
   Bot,
@@ -58,7 +59,19 @@ export default function DshView({
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const target = { workspaceId, canvasId, id };
+  const links = useLinks();
+  const incoming = links.pending.get(id);
+  const attachment =
+    incoming?.kind === "selection" || incoming?.kind === "file"
+      ? incoming
+      : undefined;
   const selected = notes.find((n) => n.id === noteId);
+  useEffect(() => {
+    if (attachment) {
+      setNote("");
+      setError(false);
+    }
+  }, [attachment]);
   const running = state?.status === "running";
   const [settings, setSettings] = useState(false);
   const conversation = useRef<HTMLDivElement>(null);
@@ -110,26 +123,33 @@ export default function DshView({
     role: string;
     noteId: string;
     noteText: string;
+    attachment?: typeof attachment;
     resume: boolean;
   }>();
   async function send(confirmed = false) {
     if (!running) {
       if (busy || locked || !state || !prompt.trim() || (noteId && !selected))
         return;
+      if (noteId && attachment) {
+        setError(true);
+        return;
+      }
       const noteText = selected?.text ?? "";
       if (
         !confirmed &&
         (!resume ||
           !approved.current ||
           approved.current !== state.session ||
-          noteId)
+          noteId ||
+          attachment)
       ) {
-        setReview({ path, prompt, role, noteId, noteText, resume });
+        setReview({ path, prompt, role, noteId, noteText, resume, attachment });
         return;
       }
       if (
         confirmed &&
         (!review ||
+          review.attachment !== attachment ||
           review.noteText !== noteText ||
           review.noteId !== noteId ||
           review.path !== path ||
@@ -158,12 +178,14 @@ export default function DshView({
             resume,
             noteId,
             noteText: selected?.text ?? "",
+            attachment,
           };
       const result = await window.workspace.dsh(request);
       if (!result.ok) return setError(true);
       setState(result.value);
       if (!running && result.value.status === "running") {
         approved.current = result.value.session || "pending";
+        if (attachment) links.clear(id);
         setNote("");
         setPrompt("");
         setSettings(false);
@@ -174,15 +196,17 @@ export default function DshView({
     }
   }
   const disabled = running || busy || locked || !state || !!review;
+  const drop = useDrop(id, "selection", disabled || !!noteId || !!attachment);
   const turns = [
     ...(state?.previous ?? []),
     { prompt: state?.prompt, answer: state?.output },
   ];
   const empty = !state?.prompt && !state?.output;
   return (
-    <section className="workbench dsh-view">
+    <section className="workbench dsh-view" {...drop}>
       <div className="bar">
         <MessageSquarePlus />
+        <small>{id.slice(0, 6)}</small>
         <select
           className="grow"
           disabled={disabled}
@@ -265,7 +289,50 @@ export default function DshView({
                 <>
                   <div className="entry">
                     <Bot />
-                    <b className="grow">DeepSeek</b>
+                    <b
+                      className="grow"
+                      draggable={!locked && !running}
+                      title={zh ? "拖到笔记" : "Drag to a note"}
+                      onDragStart={(e) =>
+                        links.drag(e, {
+                          kind: "answer",
+                          source: id,
+                          text: answer,
+                        })
+                      }
+                    >
+                      DeepSeek
+                    </b>
+                    <select
+                      className="send-to"
+                      aria-label={zh ? "插入笔记" : "Insert into note"}
+                      disabled={locked || running}
+                      value=""
+                      onChange={(e) =>
+                        setError(
+                          !links.offer(e.target.value, {
+                            kind: "answer",
+                            source: id,
+                            text: answer,
+                          }),
+                        )
+                      }
+                    >
+                      <option disabled value="">
+                        {zh ? "插入笔记" : "Insert into note"}
+                      </option>
+                      {links.targets
+                        .filter((t) => t.app?.type === "notes")
+                        .map((t) => (
+                          <option
+                            key={t.id}
+                            value={t.id}
+                            disabled={links.pending.has(t.id)}
+                          >
+                            {t.text.slice(0, 22)} · {t.id.slice(0, 6)}
+                          </option>
+                        ))}
+                    </select>
                     <Tool
                       icon={Copy}
                       label={zh ? "复制回答" : "Copy answer"}
@@ -293,8 +360,8 @@ export default function DshView({
         {error && (
           <div role="alert">
             {zh
-              ? "请检查目录、笔记授权与应用状态。"
-              : "Check directory, note access and app status."}
+              ? "请核对目录和授权。若来源已修改，请移除后重新附加。"
+              : "Check folder and permissions. Reattach changed references."}
           </div>
         )}
       </div>
@@ -311,6 +378,15 @@ export default function DshView({
           </b>
           <div className="cut" title={review.path}>
             {review.path || (zh ? "工作区根目录" : "Workspace root")}
+            {attachment &&
+              " · " +
+                (attachment.kind === "file"
+                  ? attachment.path
+                  : zh
+                    ? "笔记选段"
+                    : "Note excerpt") +
+                " · " +
+                attachment.text.slice(0, 60)}
             {review.noteId &&
               " · " +
                 (zh ? "附加笔记全文 " : "Entire note ") +
@@ -331,6 +407,26 @@ export default function DshView({
         </div>
       ) : (
         <div className="composer">
+          {attachment && (
+            <div className="transfer-bar">
+              <span title={attachment.text.slice(0, 250)}>
+                {attachment.kind === "file"
+                  ? attachment.path
+                  : zh
+                    ? "笔记选段"
+                    : "Note excerpt"}{" "}
+                · {attachment.text.length} · {attachment.text.slice(0, 36)}
+              </span>
+              <button
+                onClick={() => {
+                  links.clear(id);
+                  setError(false);
+                }}
+              >
+                {zh ? "移除" : "Remove"}
+              </button>
+            </div>
+          )}
           <textarea
             disabled={disabled}
             rows={2}
@@ -370,7 +466,10 @@ export default function DshView({
               disabled={disabled}
               aria-label={zh ? "授权笔记" : "Authorized note"}
               value={noteId}
-              onChange={(e) => setNote(e.target.value)}
+              onChange={(e) => {
+                if (e.target.value && attachment) links.clear(id);
+                setNote(e.target.value);
+              }}
             >
               <option value="">{zh ? "附加笔记" : "Attach note"}</option>
               {notes.map((n) => (

@@ -1,3 +1,4 @@
+import { Destination, useDrop, useLinks } from "./Transfers";
 import type { AppViewProps } from "./appViews";
 import {
   memo,
@@ -91,6 +92,16 @@ export default function MarkdownNote({
   const [mode, setMode] = useState<NoteMode>("edit");
   const editor = useRef<HTMLTextAreaElement>(null);
   const preview = useDeferredValue(text);
+  const links = useLinks();
+  const incoming = links.pending.get(id);
+  const drop = useDrop(id, "answer", locked || !!incoming);
+  const [range, setRange] = useState({ start: 0, end: 0 });
+  const selection = {
+    kind: "selection" as const,
+    source: id,
+    start: range.start,
+    text: text.slice(range.start, range.end),
+  };
   function format(index: number) {
     const area = editor.current;
     if (!area || locked) return;
@@ -120,9 +131,34 @@ export default function MarkdownNote({
   }
   return (
     <div
+      {...drop}
       className="md-note"
       data-lines={instance.ruled ?? workspaceLines ?? preferences.noteLines}
     >
+      {incoming?.kind === "answer" && (
+        <div className="transfer-bar">
+          <span title={incoming.text}>{incoming.text.slice(0, 50)}</span>
+          <button onClick={() => links.clear(id)}>
+            {zh ? "取消" : "Cancel"}
+          </button>
+          <button
+            disabled={locked}
+            onClick={() => {
+              if (links.append(id, incoming.text)) links.clear(id);
+            }}
+          >
+            {zh ? "追加到笔记" : "Append to note"}
+          </button>
+        </div>
+      )}
+      {mode !== "preview" && !locked && selection.text && (
+        <div className="transfer-bar">
+          <span draggable onDragStart={(e) => links.drag(e, selection)}>
+            {zh ? "拖动选段" : "Drag selection"} · {selection.text.length}
+          </span>
+          <Destination value={selection} />
+        </div>
+      )}
       <div className="md-bar">
         {modes.map(([id, cn, en]) => (
           <button
@@ -171,6 +207,12 @@ export default function MarkdownNote({
         {mode !== "preview" && (
           <textarea
             ref={editor}
+            onSelect={(e) =>
+              setRange({
+                start: e.currentTarget.selectionStart,
+                end: e.currentTarget.selectionEnd,
+              })
+            }
             aria-label={zh ? "笔记内容" : "Note content"}
             placeholder={zh ? "开始写 Markdown…" : "Write Markdown…"}
             readOnly={locked}

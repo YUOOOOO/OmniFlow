@@ -1,3 +1,4 @@
+import { openSync, closeSync, readSync, fstatSync } from "node:fs";
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
@@ -171,6 +172,51 @@ export class Harness {
         "conflict",
       );
       task += "\n\nReference note:\n" + note.text;
+    }
+    if (input.attachment !== undefined) {
+      const ref = input.attachment;
+      check(
+        !input.noteId &&
+          record(ref) &&
+          typeof ref.text === "string" &&
+          ref.text.length > 0 &&
+          ref.text.length <= 100000,
+      );
+      const source = nodes.find((n) => n.id === ref.source);
+      check(source?.app?.version === 1, "conflict");
+      if (ref.kind === "selection") {
+        check(
+          source.app.type === "notes" &&
+            typeof ref.start === "number" &&
+            Number.isSafeInteger(ref.start) &&
+            ref.start >= 0 &&
+            source.text.slice(ref.start, ref.start + ref.text.length) ===
+              ref.text,
+          "conflict",
+        );
+        task += "\n\nSelected passage:\n" + ref.text;
+      } else {
+        check(
+          ref.kind === "file" &&
+            source.app.type === "files" &&
+            typeof ref.path === "string",
+        );
+        const fd = openSync(localPath(root, ref.path, false), "r");
+        try {
+          const size = fstatSync(fd).size;
+          check(size <= 512 * 1024);
+          const data = Buffer.alloc(size);
+          check(
+            readSync(fd, data) === size &&
+              !data.includes(0) &&
+              data.toString("utf8") === ref.text,
+            "conflict",
+          );
+        } finally {
+          closeSync(fd);
+        }
+        task += "\n\nReference file: " + ref.path + "\n" + ref.text;
+      }
     }
     const session = input.resume ? job.state.session : "";
     if (input.resume)

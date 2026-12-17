@@ -50,15 +50,35 @@ try {
   await files.locator(".tree").press("Enter");
   await files.getByText("Preview text").waitFor();
   await files.getByRole("button", { name: /关闭预览|Close preview/ }).click();
+  await files.getByText(/同时创建|Create both/).click();
+  await page.locator(".terminal-view").waitFor();
+  await page.mouse.click(20, 500);
+  await page.keyboard.press("Control+z");
+  await page.locator(".terminal-view").waitFor({ state: "detached" });
+  assert.equal(await page.locator(".git-view").count(), 0);
+  await page.keyboard.press("Control+Shift+z");
+  await page.locator(".terminal-view").waitFor();
+  await page.keyboard.press("Control+z");
+  await page.locator(".git-view").waitFor({ state: "detached" });
   await files.getByText("Git", { exact: true }).click();
   await page.locator(".git-view").waitFor();
   assert.equal(
     await page.locator(".git-view input").first().inputValue(),
     "alpha",
   );
+  const beta = files.getByRole("treeitem", { name: "beta" });
+  await beta.dragTo(page.locator(".git-view"));
+  await page
+    .locator(".git-view .transfer-bar")
+    .getByText(/取消|Cancel/)
+    .click();
   await files.getByText(/Terminal|终端/).click();
-  await page.locator(".terminal-view button").click();
-  await page.locator(".xterm-rows").filter({ hasText: "alpha>" }).waitFor();
+  await beta.dragTo(page.locator(".terminal-view"));
+  await page
+    .locator(".terminal-view .transfer-bar")
+    .getByText(/在此启动终端|Start here/)
+    .click();
+  await page.locator(".xterm-rows").filter({ hasText: "beta>" }).waitFor();
   const url = "http://127.0.0.1:" + server.address().port;
   for (const x of [310, 970]) {
     await page.mouse.dblclick(x, 650);

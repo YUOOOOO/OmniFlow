@@ -1,3 +1,4 @@
+import { Destination, useLinks } from "./Transfers";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -31,6 +32,7 @@ export default function FilesView({
   flush,
   spawn,
 }: AppViewProps) {
+  const links = useLinks();
   const { zh } = usePreferences();
   const [dirs, setDirs] = useState<Record<string, Entry[]>>({});
   const [expanded, setExpanded] = useState(new Set<string>());
@@ -203,6 +205,26 @@ export default function FilesView({
               <button
                 key={path}
                 role="treeitem"
+                draggable={
+                  !locked &&
+                  (isDirectory ||
+                    !!(
+                      preview?.path === path &&
+                      preview.text &&
+                      preview.text.length <= 100000
+                    ))
+                }
+                onDragStart={(e) => {
+                  if (isDirectory)
+                    links.drag(e, { kind: "directory", source: id, path });
+                  else if (preview?.text && preview.path === path)
+                    links.drag(e, {
+                      kind: "file",
+                      source: id,
+                      path,
+                      text: preview.text,
+                    });
+                }}
                 aria-selected={path === active}
                 aria-expanded={isDirectory ? opened : undefined}
                 aria-level={depth + 1}
@@ -260,6 +282,31 @@ export default function FilesView({
                 }}
               />
             </div>
+            {preview.text && !locked && (
+              <div className="transfer-bar">
+                <span
+                  draggable
+                  onDragStart={(e) =>
+                    links.drag(e, {
+                      kind: "file",
+                      source: id,
+                      path: active,
+                      text: preview.text!,
+                    })
+                  }
+                >
+                  {zh ? "拖动文本文件" : "Drag text file"}
+                </span>
+                <Destination
+                  value={{
+                    kind: "file",
+                    source: id,
+                    path: active,
+                    text: preview.text,
+                  }}
+                />
+              </div>
+            )}
             <pre className="scroll">
               {preview.text ??
                 (zh
@@ -270,6 +317,13 @@ export default function FilesView({
         )}
       </div>
       <div className="bar bottom">
+        <button
+          disabled={locked}
+          title={directory}
+          onClick={() => setError(!spawn("pair", directory))}
+        >
+          {zh ? "同时创建" : "Create both"}
+        </button>
         <small className="grow cut">
           {rows.length} {zh ? "项" : "items"}
         </small>

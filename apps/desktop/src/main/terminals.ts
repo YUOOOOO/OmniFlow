@@ -24,7 +24,7 @@ export class Terminals {
   private active?: DocumentState;
   constructor(
     private publish: (event: TerminalEvent) => void,
-    private root: (target: TerminalTarget) => string,
+    private root: (target: TerminalTarget, directory?: unknown) => string,
   ) {}
   sync(document: DocumentState) {
     this.active = document;
@@ -101,7 +101,7 @@ export class Terminals {
         "conflict",
       );
       check(!layerState(doc.history.current.nodes).locked.has(target.id));
-      const cwd = this.root(target);
+      const cwd = this.root(target, input.directory);
       const windows = process.platform === "win32";
       const shell = windows
         ? join(

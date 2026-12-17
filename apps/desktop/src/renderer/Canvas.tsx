@@ -1,3 +1,4 @@
+import { Transfers } from "./Transfers";
 import { AppWindow } from "./AppWindow";
 import { appEnabled } from "./appViews";
 import { WorkspaceSearch } from "./Navigation";
@@ -769,23 +770,32 @@ function CanvasView({ editor, session }: Props) {
                 )
               : [],
           spawn: (type, value) => {
-            const app = applications.find((a) => a.id === type);
-            if (!app?.window || !appEnabled(app, preferences) || locked.has(id))
-              return false;
-            const next = createInstance(app, crypto.randomUUID(), {
-              x:
-                position.x +
-                (width ?? 600) / 2 +
-                app.defaultSize.width / 2 +
-                32,
-              y: position.y,
-            });
-            const created =
-              type === "terminal" && next.app
-                ? { ...next, app: { ...next.app, payload: value } }
-                : { ...next, text: value };
-            dispatch({ type: "add", node: created });
-            setSelected(new Set([next.id]));
+            const types = type === "pair" ? ["git", "terminal"] : [type];
+            const batch = [];
+            for (const kind of types) {
+              const app = applications.find((a) => a.id === kind);
+              if (
+                !app?.window ||
+                !appEnabled(app, preferences) ||
+                locked.has(id)
+              )
+                return false;
+              const next = createInstance(app, crypto.randomUUID(), {
+                x:
+                  position.x +
+                  (width ?? 600) / 2 +
+                  app.defaultSize.width / 2 +
+                  32,
+                y: position.y + batch.length * 420,
+              });
+              const created =
+                kind === "terminal" && next.app
+                  ? { ...next, app: { ...next.app, payload: value } }
+                  : { ...next, text: value };
+              batch.push(created);
+            }
+            dispatch({ type: "paste", nodes: batch });
+            setSelected(new Set(batch.map((n) => n.id)));
             return true;
           },
           app: node.app,
@@ -981,230 +991,259 @@ function CanvasView({ editor, session }: Props) {
   }
   return (
     <>
-      <ReactFlow<CanvasNode>
-        snapToGrid={false}
-        snapGrid={[22, 22]}
-        paneDragThreshold={3}
-        onPointerDownCapture={(event) => {
-          drag.current = undefined;
-          if (
-            resizing &&
-            event.target instanceof Element &&
-            event.target.matches(".react-flow__pane")
-          )
-            exitResize();
-          panned.current = false;
-        }}
-        onMoveStart={() => {
-          panned.current = true;
-        }}
-        onSelectionContextMenu={(event, nodes) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (!nodes.length) return;
-          setSelected(new Set(nodes.map((n) => n.id)));
-          setMenu({
-            point: { x: event.clientX, y: event.clientY },
-            nodeId: nodes[0].id,
-          });
-        }}
-        onNodeContextMenu={(event, node) => {
-          if (
-            event.target instanceof Element &&
-            event.target.closest("textarea,input,select,[contenteditable]")
-          )
-            return;
-          event.preventDefault();
-          if (panned.current) return;
-          if (!selected.has(node.id)) setSelected(new Set([node.id]));
-          setMenu({
-            point: { x: event.clientX, y: event.clientY },
-            nodeId: node.id,
-          });
-        }}
-        onPaneContextMenu={(event) => {
-          if (
-            event.target instanceof Element &&
-            event.target.matches(".react-flow__pane")
-          )
-            setMenu({ point: { x: event.clientX, y: event.clientY } });
-        }}
-        ariaLabelConfig={{
-          "node.a11yDescription.default": zh
-            ? "按回车或空格选中节点，方向键移动，Esc 取消选择。"
-            : "Press Enter or Space to select, arrow keys to move and Escape to deselect.",
-          "node.a11yDescription.ariaLiveMessage": ({ x, y }) =>
-            zh
-              ? `已移动到横坐标 ${x}，纵坐标 ${y}`
-              : `Moved to x: ${x}, y: ${y}`,
-        }}
-        className={`mode-${tool}`}
-        elevateNodesOnSelect={false}
-        nodes={notes}
-        nodeTypes={nodeTypes}
-        nodeOrigin={[0.5, 0.5]}
-        defaultViewport={initial}
-        onViewportChange={(viewport) => memory.move(viewport, canvasSize())}
-        onNodesChange={(changes) => {
-          const positions = new Map<string, Point>();
-          let moving = false;
-          for (const change of changes) {
-            if (change.type === "select")
-              setSelected((previous) => {
-                const next = new Set(previous);
-                if (change.selected) next.add(change.id);
-                else next.delete(change.id);
-                return next;
-              });
-            if (change.type === "dimensions" && change.dimensions)
-              setMeasured((previous) =>
-                new Map(previous).set(change.id, change.dimensions),
-              );
-            if (
-              change.type === "position" &&
-              change.position &&
-              !locked.has(change.id)
-            ) {
-              positions.set(change.id, change.position);
-              moving ||= !!change.dragging;
-            }
-          }
-          // React Flow emits the entire selection again on release. Only that batch enters history.
-          if (positions.size) {
-            if (drag.current === "cancelled") {
-              if (!moving) drag.current = undefined;
-              return;
-            }
-            if (moving) drag.current ??= measured;
-            const sizes = drag.current ?? measured;
-            // Expand rigid moves before measuring bounds. Keep direct IDs first for grid anchoring.
-            const expanded = new Map(positions);
-            if (drag.current) {
-              const moved = groupMove(source, positions, sizes, true);
-              const frames = new Set<string>();
-              for (const node of source) {
-                if (!positions.has(node.id)) continue;
-                if (node.group) frames.add(node.id);
-                else if (
-                  node.groupId &&
-                  source.some(
-                    (frame) =>
-                      frame.id === node.groupId &&
-                      frame.group?.kind === "ordinary",
-                  )
-                )
-                  frames.add(node.groupId);
-              }
-              for (const node of moved) {
-                if (
-                  frames.has(node.groupId ?? node.id) &&
-                  (!node.groupId || !collapsed.has(node.groupId))
-                )
-                  expanded.set(node.id, node.position);
-              }
-            }
-            const result = drag.current
-              ? alignDrag(
-                  notes,
-                  expanded,
-                  flow.getZoom(),
-                  preferences.smartGuides,
-                  preferences.snap,
-                )
-              : { positions, guides: {} };
-            setPreview(moving ? { ...result, measured: sizes } : undefined);
-            if (!moving) {
-              drag.current = undefined;
-              dispatch({
-                type: "move",
-                positions: result.positions,
-                measured: sizes,
-              });
-            }
-          }
-        }}
-        onDoubleClickCapture={(event) => {
-          if (
-            tool === "select" &&
-            event.target instanceof Element &&
-            event.target.classList.contains("react-flow__pane")
-          )
-            setPicker({ x: event.clientX, y: event.clientY });
-        }}
-        onPaneClick={(event) => {
-          if (tool !== "text" || event.button !== 0) return;
-          addInstance({ x: event.clientX, y: event.clientY });
-        }}
-        nodeDragThreshold={0}
-        selectionOnDrag={tool === "select"}
-        selectionMode={
-          preferences.selection === "partial"
-            ? SelectionMode.Partial
-            : SelectionMode.Full
-        }
-        nodesDraggable={tool === "select"}
-        elementsSelectable={tool !== "hand"}
-        panOnDrag={tool === "hand" ? [0, 1, 2] : [1, 2]}
-        zoomOnDoubleClick={false}
-        minZoom={minZoom}
-        maxZoom={maxZoom}
-        deleteKeyCode={null}
-        nodesConnectable={false}
-        proOptions={{ hideAttribution: true }}
-      >
-        {pattern !== "solid" && (
-          <Background
-            gap={22}
-            size={1}
-            variant={
-              pattern === "dots"
-                ? BackgroundVariant.Dots
-                : BackgroundVariant.Lines
-            }
-            color="var(--dot)"
-          />
+      <Transfers
+        targets={history.current.nodes.filter(
+          (n) =>
+            !hidden.has(n.id) &&
+            !locked.has(n.id) &&
+            n.app?.version === 1 &&
+            appEnabled(applicationFor(n.app) ?? applications[0], preferences),
         )}
-        {preview && <GuideOverlay guides={preview.guides} lines={lines} />}
-        <MiniMap<CanvasNode>
-          pannable
-          ariaLabel={zh ? "画布小地图" : "Canvas minimap"}
-          style={{
-            width: 174,
-            height: 110,
-            bottom: "calc(var(--dock-inset) + 54px)",
-            right: "var(--dock-inset)",
-            margin: 0,
-            borderRadius: 12,
-            overflow: "hidden",
-            boxShadow: "var(--floating-shadow)",
+        append={(id, value) => {
+          const note = history.current.nodes.find(
+            (n) =>
+              n.id === id && n.app?.type === "notes" && n.app.version === 1,
+          );
+          if (
+            !note ||
+            locked.has(id) ||
+            hidden.has(id) ||
+            !preferences.notesEnabled
+          )
+            return false;
+          dispatch({
+            type: "edit",
+            id,
+            text: note.text + (note.text ? "\n\n" : "") + value,
+          });
+          return true;
+        }}
+      >
+        <ReactFlow<CanvasNode>
+          snapToGrid={false}
+          snapGrid={[22, 22]}
+          paneDragThreshold={3}
+          onPointerDownCapture={(event) => {
+            drag.current = undefined;
+            if (
+              resizing &&
+              event.target instanceof Element &&
+              event.target.matches(".react-flow__pane")
+            )
+              exitResize();
+            panned.current = false;
           }}
-          bgColor="var(--card)"
-          nodeColor={(node) =>
-            node.selected
-              ? "var(--focus)"
-              : node.data.group
-                ? "var(--dot)"
-                : "var(--muted)"
+          onMoveStart={() => {
+            panned.current = true;
+          }}
+          onSelectionContextMenu={(event, nodes) => {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!nodes.length) return;
+            setSelected(new Set(nodes.map((n) => n.id)));
+            setMenu({
+              point: { x: event.clientX, y: event.clientY },
+              nodeId: nodes[0].id,
+            });
+          }}
+          onNodeContextMenu={(event, node) => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest("textarea,input,select,[contenteditable]")
+            )
+              return;
+            event.preventDefault();
+            if (panned.current) return;
+            if (!selected.has(node.id)) setSelected(new Set([node.id]));
+            setMenu({
+              point: { x: event.clientX, y: event.clientY },
+              nodeId: node.id,
+            });
+          }}
+          onPaneContextMenu={(event) => {
+            if (
+              event.target instanceof Element &&
+              event.target.matches(".react-flow__pane")
+            )
+              setMenu({ point: { x: event.clientX, y: event.clientY } });
+          }}
+          ariaLabelConfig={{
+            "node.a11yDescription.default": zh
+              ? "按回车或空格选中节点，方向键移动，Esc 取消选择。"
+              : "Press Enter or Space to select, arrow keys to move and Escape to deselect.",
+            "node.a11yDescription.ariaLiveMessage": ({ x, y }) =>
+              zh
+                ? `已移动到横坐标 ${x}，纵坐标 ${y}`
+                : `Moved to x: ${x}, y: ${y}`,
+          }}
+          className={`mode-${tool}`}
+          elevateNodesOnSelect={false}
+          nodes={notes}
+          nodeTypes={nodeTypes}
+          nodeOrigin={[0.5, 0.5]}
+          defaultViewport={initial}
+          onViewportChange={(viewport) => memory.move(viewport, canvasSize())}
+          onNodesChange={(changes) => {
+            const positions = new Map<string, Point>();
+            let moving = false;
+            for (const change of changes) {
+              if (change.type === "select")
+                setSelected((previous) => {
+                  const next = new Set(previous);
+                  if (change.selected) next.add(change.id);
+                  else next.delete(change.id);
+                  return next;
+                });
+              if (change.type === "dimensions" && change.dimensions)
+                setMeasured((previous) =>
+                  new Map(previous).set(change.id, change.dimensions),
+                );
+              if (
+                change.type === "position" &&
+                change.position &&
+                !locked.has(change.id)
+              ) {
+                positions.set(change.id, change.position);
+                moving ||= !!change.dragging;
+              }
+            }
+            // React Flow emits the entire selection again on release. Only that batch enters history.
+            if (positions.size) {
+              if (drag.current === "cancelled") {
+                if (!moving) drag.current = undefined;
+                return;
+              }
+              if (moving) drag.current ??= measured;
+              const sizes = drag.current ?? measured;
+              // Expand rigid moves before measuring bounds. Keep direct IDs first for grid anchoring.
+              const expanded = new Map(positions);
+              if (drag.current) {
+                const moved = groupMove(source, positions, sizes, true);
+                const frames = new Set<string>();
+                for (const node of source) {
+                  if (!positions.has(node.id)) continue;
+                  if (node.group) frames.add(node.id);
+                  else if (
+                    node.groupId &&
+                    source.some(
+                      (frame) =>
+                        frame.id === node.groupId &&
+                        frame.group?.kind === "ordinary",
+                    )
+                  )
+                    frames.add(node.groupId);
+                }
+                for (const node of moved) {
+                  if (
+                    frames.has(node.groupId ?? node.id) &&
+                    (!node.groupId || !collapsed.has(node.groupId))
+                  )
+                    expanded.set(node.id, node.position);
+                }
+              }
+              const result = drag.current
+                ? alignDrag(
+                    notes,
+                    expanded,
+                    flow.getZoom(),
+                    preferences.smartGuides,
+                    preferences.snap,
+                  )
+                : { positions, guides: {} };
+              setPreview(moving ? { ...result, measured: sizes } : undefined);
+              if (!moving) {
+                drag.current = undefined;
+                dispatch({
+                  type: "move",
+                  positions: result.positions,
+                  measured: sizes,
+                });
+              }
+            }
+          }}
+          onDoubleClickCapture={(event) => {
+            if (
+              tool === "select" &&
+              event.target instanceof Element &&
+              event.target.classList.contains("react-flow__pane")
+            )
+              setPicker({ x: event.clientX, y: event.clientY });
+          }}
+          onPaneClick={(event) => {
+            if (tool !== "text" || event.button !== 0) return;
+            addInstance({ x: event.clientX, y: event.clientY });
+          }}
+          nodeDragThreshold={0}
+          selectionOnDrag={tool === "select"}
+          selectionMode={
+            preferences.selection === "partial"
+              ? SelectionMode.Partial
+              : SelectionMode.Full
           }
-          maskColor="color-mix(in srgb,var(--card) 60%,transparent)"
-          maskStrokeColor="var(--focus)"
-          maskStrokeWidth={2}
-          onClick={(_, point) =>
-            void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() })
-          }
-        />
-        <ZoomPanel />
-        <CanvasToolbar
-          navigate={editor.navigate}
-          session={session}
-          history={history}
-          dispatch={dispatch}
-          tool={tool}
-          setTool={setTool}
+          nodesDraggable={tool === "select"}
+          elementsSelectable={tool !== "hand"}
+          panOnDrag={tool === "hand" ? [0, 1, 2] : [1, 2]}
+          zoomOnDoubleClick={false}
+          minZoom={minZoom}
+          maxZoom={maxZoom}
+          deleteKeyCode={null}
+          nodesConnectable={false}
+          proOptions={{ hideAttribution: true }}
+        >
+          {pattern !== "solid" && (
+            <Background
+              gap={22}
+              size={1}
+              variant={
+                pattern === "dots"
+                  ? BackgroundVariant.Dots
+                  : BackgroundVariant.Lines
+              }
+              color="var(--dot)"
+            />
+          )}
+          {preview && <GuideOverlay guides={preview.guides} lines={lines} />}
+          <MiniMap<CanvasNode>
+            pannable
+            ariaLabel={zh ? "画布小地图" : "Canvas minimap"}
+            style={{
+              width: 174,
+              height: 110,
+              bottom: "calc(var(--dock-inset) + 54px)",
+              right: "var(--dock-inset)",
+              margin: 0,
+              borderRadius: 12,
+              overflow: "hidden",
+              boxShadow: "var(--floating-shadow)",
+            }}
+            bgColor="var(--card)"
+            nodeColor={(node) =>
+              node.selected
+                ? "var(--focus)"
+                : node.data.group
+                  ? "var(--dot)"
+                  : "var(--muted)"
+            }
+            maskColor="color-mix(in srgb,var(--card) 60%,transparent)"
+            maskStrokeColor="var(--focus)"
+            maskStrokeWidth={2}
+            onClick={(_, point) =>
+              void flow.setCenter(point.x, point.y, { zoom: flow.getZoom() })
+            }
+          />
+          <ZoomPanel />
+          <CanvasToolbar
+            navigate={editor.navigate}
+            session={session}
+            history={history}
+            dispatch={dispatch}
+            tool={tool}
+            setTool={setTool}
 
-          dragging={dragging}
-        />
-      </ReactFlow>
+            dragging={dragging}
+          />
+        </ReactFlow>
+      </Transfers>
       <dialog
         ref={snapshotDialog}
         className="snapshot-dialog"

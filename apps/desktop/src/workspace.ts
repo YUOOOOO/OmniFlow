@@ -53,7 +53,7 @@ export type TerminalTarget = {
 };
 export type TerminalRequest = TerminalTarget &
   (
-    | { action: "attach" | "start" | "stop" }
+    | { action: "attach" | "start" | "stop"; directory?: string }
     | { action: "write"; data: string }
     | { action: "resize"; cols: number; rows: number }
   );
@@ -101,6 +101,9 @@ export type DshState = {
   output: string;
   step: number;
 };
+export type Attachment =
+  | { kind: "selection"; source: string; start: number; text: string }
+  | { kind: "file"; source: string; path: string; text: string };
 export type DshRequest = TerminalTarget &
   (
     | { action: "state" | "stop" }
@@ -111,6 +114,7 @@ export type DshRequest = TerminalTarget &
         prompt: string;
         noteId: string;
         noteText: string;
+        attachment?: Attachment;
         resume: boolean;
       }
   );

@@ -35,9 +35,9 @@ export function registerWorkspace(
     (event) => {
       if (!contents.isDestroyed()) contents.send("terminal:output", event);
     },
-    (target) => {
+    (target, directory) => {
       const { root, node } = store.appContext(target, "terminal");
-      return localPath(root, node.app?.payload ?? "");
+      return localPath(root, directory ?? node.app?.payload ?? "");
     },
   );
   window.once("closed", () => terminals.dispose());

@@ -421,3 +421,46 @@
 .app-picker .app-search {
   margin-bottom: 6px;
 }
+
+.app-content [data-receiving="true"] {
+  outline: 2px solid var(--focus);
+  outline-offset: -3px;
+}
+.transfer-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: color-mix(in srgb, var(--focus) 9%, var(--card));
+  font: 13px/1.5 system-ui;
+  color: var(--ink);
+  flex: none;
+  min-width: 0;
+}
+.transfer-bar span {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.transfer-bar [draggable="true"],
+.conversation [draggable="true"] {
+  cursor: grab;
+}
+.app-window .transfer-bar button,
+.app-window .send-to {
+  cursor: pointer;
+  border: none;
+  background: var(--card);
+  color: var(--focus);
+  font: 500 13px/20px system-ui;
+  border-radius: 6px;
+  padding: 3px 7px;
+  max-width: 150px;
+  width: auto;
+  height: auto;
+}
+.app-window .send-to:disabled {
+  color: var(--muted);
+}

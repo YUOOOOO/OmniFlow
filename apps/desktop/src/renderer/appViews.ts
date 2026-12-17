@@ -4,7 +4,10 @@ import type { Application, AppInstance } from "@omniflow/core";
 import type { Preferences } from "./preferences";
 export type WindowApp = Extract<Application, { window: true }>;
 export type AppViewProps = {
-  spawn: (type: "terminal" | "git" | "notes", value: string) => boolean;
+  spawn: (
+    type: "terminal" | "git" | "notes" | "pair",
+    value: string,
+  ) => boolean;
   notes: readonly { id: string; text: string }[];
   id: string;
   workspaceId: string;

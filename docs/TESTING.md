@@ -8,6 +8,8 @@ Windows 源码构建后在根目录执行 node apps/desktop/terminal.mjs。隐�
 
 官方 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 为 MIT 许可，本轮在独立目录安装 @deepseek-ai/dsh 0.3.0-rc.3 和 Node 24.22.3。OMNIFLOW_DSH_NODE 指向 node.exe，OMNIFLOW_DSH_CLI 指向该包的 lib/bin.js，均使用绝对路径。Windows 默认读取 Program Files 下的 Node 和 AppData/Roaming/npm 下的全局 DSH。运行 `node apps/desktop/dsh.mjs` 使用临时 DSH_HOME、本地 Messages 模型和测试输入，覆盖续接、笔记授权、写回、撤销重做、停止与完整进程重启。实际使用时由本机 DSH headless 配置模型。角色作为提示词发送，继续会话会携带先前上下文。只读模式允许 DSH 根据其权限读取目录文件。
 
+P15 在 workbench.mjs 验证同时创建 Git 和终端、一步撤销重做、拖放目录与取消。在 dsh.mjs 选定笔记中间一段，断言请求排除首尾内容，追加回答；拖入文本文件，取消授权或更新文件时断言模型请求数不变，内容恢复后重新确认。单次附件限 10 万字符，文件预览上限 512 KB。
+
 ## P17 每批强制回归
 
 首批通过 pnpm test 运行 compat.test.ts 和 Windows updates.test.ts。样本来自 cac9f8c 同源存储实现，组标题按 group 区分。Windows 工作流使用标签依赖和模拟正式发布响应解析候选清单，校验安装包摘要后在云端静默覆盖安装。正式源下载、差分与窗口交互另验。

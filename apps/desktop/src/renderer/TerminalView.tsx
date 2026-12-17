@@ -1,3 +1,4 @@
+import { useDrop, useLinks } from "./Transfers";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
@@ -150,7 +151,14 @@ export default function TerminalView({
       terminal.dispose();
     };
   }, [workspaceId, canvasId, id, locked, generation]);
-  async function toggle() {
+  const links = useLinks();
+  const incoming = links.pending.get(id);
+  const drop = useDrop(
+    id,
+    "directory",
+    locked || running || busy || !!incoming,
+  );
+  async function toggle(directory?: string) {
     setBusy(true);
     setFailed(false);
     try {
@@ -158,8 +166,10 @@ export default function TerminalView({
       const result = await window.workspace.terminal({
         ...target,
         action: running ? "stop" : "start",
+        directory,
       });
       if (!result.ok) throw Error("terminal");
+      if (directory !== undefined) links.clear(id);
       setGeneration((n) => n + 1);
     } catch {
       setFailed(true);
@@ -167,7 +177,21 @@ export default function TerminalView({
     }
   }
   return (
-    <div className="terminal-view" hidden={!visible}>
+    <div className="terminal-view" {...drop} hidden={!visible}>
+      {incoming?.kind === "directory" && (
+        <div className="transfer-bar">
+          <span title={incoming.path}>{incoming.path}</span>
+          <button onClick={() => links.clear(id)}>
+            {zh ? "取消" : "Cancel"}
+          </button>
+          <button
+            disabled={locked || busy || running}
+            onClick={() => void toggle(incoming.path)}
+          >
+            {zh ? "在此启动终端" : "Start here"}
+          </button>
+        </div>
+      )}
       <div className="terminal-surface" ref={container} />
       <div className="terminal-actions">
         <span role="status">
@@ -186,7 +210,10 @@ export default function TerminalView({
         {typeof instance.payload === "string" && instance.payload && (
           <span title={instance.payload}>{instance.payload}</span>
         )}
-        <button disabled={busy || locked} onClick={toggle}>
+        <button
+          disabled={busy || locked || !!incoming}
+          onClick={() => void toggle()}
+        >
           {running
             ? zh
               ? "停止"

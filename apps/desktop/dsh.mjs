@@ -1,6 +1,6 @@
 import { _electron } from "playwright";
 import electronPath from "electron";
-import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { env } from "node:process";
@@ -153,8 +153,75 @@ try {
     await panel.getByRole("button", { name: /发送|Send/ }).click();
     await panel.getByText(/执行中|Running/).waitFor();
     await panel.getByText(/已完成|Completed/).waitFor({ timeout: 90000 });
-    await panel.locator("select").last().selectOption({ index: 1 });
+    const note = page.locator(".md-note textarea");
+    await note.fill("NotAttachedBefore SelectedOnly NotAttachedAfter");
+    await note.evaluate((el) => {
+      el.focus();
+      el.setSelectionRange(18, 30);
+      el.dispatchEvent(new globalThis.MouseEvent("mouseup", { bubbles: true }));
+    });
+    assert.equal(
+      await note.evaluate((el) =>
+        el.value.slice(el.selectionStart, el.selectionEnd),
+      ),
+      "SelectedOnly",
+    );
+    await page.locator(".md-note .send-to").selectOption({ index: 1 });
+    await panel
+      .locator(".transfer-bar")
+      .filter({ hasText: "SelectedOnly" })
+      .waitFor();
     await panel.locator("textarea").fill("ResumeAlpha");
+    await panel.getByRole("button", { name: /发送|Send/ }).click();
+    await panel
+      .getByRole("button", { name: /允许并发送|Allow and send/ })
+      .click();
+    await panel.getByText(/执行中|Running/).waitFor();
+    await panel.getByText(/已完成|Completed/).waitFor({ timeout: 90000 });
+    await panel.locator("article .send-to").last().selectOption({ index: 1 });
+    await page
+      .locator(".md-note .transfer-bar")
+      .getByText(/追加到笔记|Append to note/)
+      .click();
+    assert.ok((await note.inputValue()).endsWith("OmniFlowLocalResult"));
+    assert.ok(
+      requests.some(
+        (body) =>
+          body.includes("ResumeAlpha") &&
+          body.includes("OnlyLocalalpha") &&
+          body.includes("Selected passage:") &&
+          body.includes("SelectedOnly") &&
+          !body.includes("NotAttachedBefore") &&
+          !body.includes("NotAttachedAfter"),
+      ),
+    );
+    const fixture = join(root, "review.txt");
+    writeFileSync(fixture, "Approved file");
+    await page.mouse.dblclick(340, 690);
+    await page
+      .locator(".app-picker button")
+      .filter({ hasText: /文件管理器|Files/ })
+      .click();
+    const files = page.locator(".files-view");
+    await files.getByText("review.txt").click();
+    await files.locator(".transfer-bar span").dragTo(panel);
+    await panel
+      .locator(".transfer-bar")
+      .filter({ hasText: "Approved file" })
+      .waitFor();
+    await panel.locator("textarea").fill("Check file");
+    const count = requests.length;
+    await panel.getByRole("button", { name: /发送|Send/ }).click();
+    await panel.getByRole("button", { name: /取消|Cancel/ }).click();
+    assert.equal(requests.length, count);
+    writeFileSync(fixture, "Changed file");
+    await panel.getByRole("button", { name: /发送|Send/ }).click();
+    await panel
+      .getByRole("button", { name: /允许并发送|Allow and send/ })
+      .click();
+    await panel.getByRole("alert").waitFor();
+    assert.equal(requests.length, count);
+    writeFileSync(fixture, "Approved file");
     await panel.getByRole("button", { name: /发送|Send/ }).click();
     await panel
       .getByRole("button", { name: /允许并发送|Allow and send/ })
@@ -164,10 +231,7 @@ try {
     assert.ok(
       requests.some(
         (body) =>
-          body.includes("ResumeAlpha") &&
-          body.includes("OnlyLocalalpha") &&
-          body.includes("Reference note:") &&
-          body.includes("OmniFlowLocalResult"),
+          body.includes("Approved file") && !body.includes("Changed file"),
       ),
     );
   }
