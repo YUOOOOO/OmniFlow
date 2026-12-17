@@ -50,6 +50,13 @@ export function navigation(value: unknown): asserts value is Navigation {
           typeof value.zh === "boolean" &&
           pattern(value.background),
       );
+    case "workspaceLines":
+      return check(
+        Object.keys(value).length === 4 &&
+          identifier(value.workspaceId) &&
+          (value.value === null || typeof value.value === "boolean") &&
+          (value.previous === null || typeof value.previous === "boolean"),
+      );
     case "renameCanvas":
       return check(
         Object.keys(value).length === 5 &&
@@ -127,6 +134,10 @@ export function validateDocument(
               record(node.app) &&
               typeof node.app.type === "string" &&
               node.app.type.length > 0 &&
+              (node.app.type !== "notes" ||
+                node.app.version !== 1 ||
+                node.app.ruled === undefined ||
+                typeof node.app.ruled === "boolean") &&
               Number.isSafeInteger(node.app.version))) &&
           (node.hidden === undefined || typeof node.hidden === "boolean") &&
           (node.locked === undefined || typeof node.locked === "boolean") &&

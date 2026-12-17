@@ -84,6 +84,17 @@ function load(): Preferences {
   }
 }
 
+export const NoteSettings = createContext<{
+  workspaceLines?: boolean;
+  setWorkspaceLines: (value: boolean | null) => void;
+  setNoteLines: (id: string, value: boolean | null) => void;
+} | null>(null);
+export function useNoteSettings() {
+  const settings = useContext(NoteSettings);
+  if (!settings) throw new Error("Missing note settings");
+  return settings;
+}
+
 type PreferenceState = {
   preferences: Preferences;
   zh: boolean;

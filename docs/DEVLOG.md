@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-17 · Codex · P10/P12/P17 笔记横线继承
+
+从 develop 2441899 创建 2026-12-17。core 新增 noteLines 历史命令。桌面 workspace、validation 和 workspace-store 校验工作区归属与旧值，首写备份后原子替换元数据。Canvas、preferences、Applications、MarkdownNote 及样式接入全局、工作区与单篇选择。compat 增加旧库备份、过期写入、重开、跨画布和撤销测试。格式、lint、类型、77 项测试及 build 通过。无头 Edge 以模拟工作区桥验证双笔记覆盖、刷新、逐级继承。原生多窗口交互未测，待人工验收。回退 2441899 可读笔记正文，旧版忽略新增设置。
+
 ## 2026-12-16 · Codex · P11/P17 专注模式验收
 
 用户确认 88b2594 专注模式通过。同步进度表和本日志，日期分支合入 develop。沿用该提交的 75 项测试、双节点手势和原位内容验证。仅补记验收，触屏待测。

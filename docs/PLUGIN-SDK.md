@@ -1,5 +1,9 @@
 # 插件开发约定 · 接口草案
 
+## P10 笔记设置继承
+
+单篇 app.ruled 优先于工作区 workspace.json 的 workspaceLines，再回落到本机 noteLines。旧数据缺省继承，false 表示显式关闭。MarkdownNote 通过 noteLines 命令提交单篇设置。应用中心使用 workspaceLines 导航请求，附工作区 ID 和先前值，null 表示清除。主进程完成备份、校验并写入，Session 返回可选 workspaceLines。
+
 ## P11 窗口接入
 
 core 内置清单声明 window、defaultSize、minimumSize 和创建快捷键。桌面 appViews.ts 按应用 ID 注册延迟加载视图、图标、标题及启用规则。Canvas 传入实例和提交回调，AppWindow 管理标题栏、最小化、专注、尺寸入口与错误隔离。视图按 AppViewProps 读取实例 ID、原始实例、正文、锁定、可见性与专注状态，正文经 commit 提交。切换窗口模式保留同一视图。切换画布仍会卸载视图，长任务由独立服务持有。旧输入与笔记沿用现有存储格式。

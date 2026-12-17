@@ -105,7 +105,7 @@ import {
   type Application,
   legacyNodeKind,
 } from "@omniflow/core";
-import { usePreferences } from "./preferences";
+import { NoteSettings, usePreferences } from "./preferences";
 
 import { BackgroundMenu } from "./BackgroundMenu";
 function useLabels() {
@@ -1251,8 +1251,23 @@ function CanvasView({ editor, session }: Props) {
 
 export function Canvas(props: Props) {
   return (
-    <ReactFlowProvider>
-      <CanvasView {...props} />
-    </ReactFlowProvider>
+    <NoteSettings.Provider
+      value={{
+        workspaceLines: props.session.workspaceLines,
+        setWorkspaceLines: (value) =>
+          props.editor.navigate({
+            type: "workspaceLines",
+            workspaceId: props.session.document.workspaceId,
+            previous: props.session.workspaceLines ?? null,
+            value,
+          }),
+        setNoteLines: (id, value) =>
+          props.editor.dispatch({ type: "noteLines", id, value }),
+      }}
+    >
+      <ReactFlowProvider>
+        <CanvasView {...props} />
+      </ReactFlowProvider>
+    </NoteSettings.Provider>
   );
 }

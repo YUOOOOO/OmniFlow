@@ -153,3 +153,65 @@ test("P17 retains missing and future applications beside editable legacy text", 
     ["notes", undefined, undefined],
   );
 });
+
+test("P10/P17 workspace defaults survive reopening and reject stale writes", ({
+  onTestFinished,
+}) => {
+  const { root, store, doc, backups, other } = setup(onTestFinished);
+  const request = {
+    type: "workspaceLines",
+    workspaceId: doc.workspaceId,
+    value: true,
+    previous: null,
+  } as const;
+  const second = new WorkspaceStore(root);
+  second.navigate(start);
+  expect(() => store.navigate({ ...request, workspaceId: "wrong" })).toThrow();
+  expect(store.navigate(request)?.workspaceLines).toBe(true);
+  expect(() => second.navigate({ ...request, value: false })).toThrow(
+    "conflict",
+  );
+  expect(new WorkspaceStore(root).navigate(start)?.workspaceLines).toBe(true);
+  expect(store.navigate({ type: "canvas", id: other })?.workspaceLines).toBe(
+    true,
+  );
+  expect(
+    store.navigate({ ...request, previous: true, value: null })?.workspaceLines,
+  ).toBeUndefined();
+  expect(
+    new WorkspaceStore(root).navigate(start)?.workspaceLines,
+  ).toBeUndefined();
+  const meta = join(
+    backups,
+    "before-0.2-" + doc.workspaceId,
+    ".omniflow",
+    "workspace.json",
+  );
+  expect(readFileSync(meta, "utf8")).toEqual(
+    readFileSync(join(fixture, "workspace.json"), "utf8"),
+  );
+});
+test("P10/P17 note override preserves peers, clears and undoes", ({
+  onTestFinished,
+}) => {
+  const { root, store, doc } = setup(onTestFinished);
+  const notes = ["one", "two"].map((id) =>
+    createInstance(applications[1], id, { x: 1, y: 2 }),
+  );
+  const added = applyTextCommand(doc.history, { type: "paste", nodes: notes });
+  const command = { type: "noteLines", id: "one", value: false } as const;
+  const custom = applyTextCommand(added, command);
+  expect(custom.current.nodes.at(-2)?.app?.ruled).toBe(false);
+  expect(custom.current.nodes.at(-1)).toBe(notes[1]);
+  expect(applyTextCommand(custom, command)).toBe(custom);
+  expect(applyTextCommand(custom, { ...command, value: null }).current).toEqual(
+    added.current,
+  );
+  expect(applyTextCommand(custom, { type: "undo" }).current).toEqual(
+    added.current,
+  );
+  store.save({ ...doc, history: custom });
+  expect(new WorkspaceStore(root).navigate(start)?.document.history).toEqual(
+    custom,
+  );
+});

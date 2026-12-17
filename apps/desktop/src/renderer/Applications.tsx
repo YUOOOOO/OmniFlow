@@ -1,6 +1,6 @@
 import { useState, useRef, useLayoutEffect } from "react";
 import { applications, type Application, type Point } from "@omniflow/core";
-import { usePreferences } from "./preferences";
+import { useNoteSettings, usePreferences } from "./preferences";
 import { appEnabled } from "./appViews";
 function useCatalog() {
   const { zh, preferences } = usePreferences();
@@ -30,6 +30,7 @@ function useCatalog() {
   };
 }
 export function AppCenter() {
+  const { workspaceLines, setWorkspaceLines } = useNoteSettings();
   const { items, search, source, zh, enabled } = useCatalog();
   const { preferences, update } = usePreferences();
   const [filter, setFilter] = useState("all");
@@ -57,14 +58,39 @@ export function AppCenter() {
             <p>{source} · OmniFlow · v1.0</p>
             <p>{zh ? "权限：仅当前节点内容" : "Access: this node only"}</p>
             {app.id === "notes" && (
-              <label>
-                <input
-                  type="checkbox"
-                  checked={preferences.noteLines}
-                  onChange={(e) => update({ noteLines: e.target.checked })}
-                />
-                {zh ? "显示横线" : "Show ruled lines"}
-              </label>
+              <div className="note-defaults">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={preferences.noteLines}
+                    onChange={(e) => update({ noteLines: e.target.checked })}
+                  />
+                  {zh ? "全局显示横线" : "Show ruled lines globally"}
+                </label>
+                <label>
+                  {zh ? "当前工作区" : "This workspace"}
+                  <select
+                    value={String(workspaceLines ?? "inherit")}
+                    onChange={(e) =>
+                      setWorkspaceLines(
+                        e.target.value === "inherit"
+                          ? null
+                          : e.target.value === "true",
+                      )
+                    }
+                  >
+                    <option value="inherit">
+                      {zh ? "跟随全局" : "Use global setting"}
+                    </option>
+                    <option value="true">
+                      {zh ? "显示横线" : "Show lines"}
+                    </option>
+                    <option value="false">
+                      {zh ? "隐藏横线" : "Hide lines"}
+                    </option>
+                  </select>
+                </label>
+              </div>
             )}
           </div>
           {app.id === "notes" ? (

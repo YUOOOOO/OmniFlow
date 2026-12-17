@@ -5,6 +5,12 @@ export type Pattern = (typeof patterns)[number];
 export type Defaults = { zh: boolean; background: Pattern };
 export type Navigation =
   | {
+      type: "workspaceLines";
+      workspaceId: string;
+      value: boolean | null;
+      previous: boolean | null;
+    }
+  | {
       type: "renameCanvas";
       workspaceId: string;
       id: string;
@@ -24,6 +30,7 @@ export type DocumentState = {
   background: Pattern;
 };
 export type Session = {
+  workspaceLines?: boolean;
   workspaces: { id: string; name: string; isDefault: boolean }[];
   canvases: { id: string; name: string }[];
   document: DocumentState;

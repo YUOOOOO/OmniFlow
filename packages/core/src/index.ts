@@ -44,6 +44,7 @@ export type AppInstance = Readonly<{
   type: string;
   version: number;
   payload?: unknown;
+  ruled?: boolean;
 }>;
 export function applicationFor(app?: AppInstance) {
   if (!app) return applications[0];
@@ -110,6 +111,7 @@ export type TextCommand =
       measured?: Measurements;
       positions: ReadonlyMap<string, Point>;
     }
+  | { type: "noteLines"; id: string; value: boolean | null }
   | { type: "edit"; id: string; text: string }
   | { type: "rename"; name: string }
   | { type: "undo" | "redo" };
@@ -279,6 +281,23 @@ export function applyTextCommand(
               measured,
             )
           : nodes,
+      };
+      break;
+    }
+    case "noteLines": {
+      const node = current.nodes.find((n) => n.id === command.id);
+      if (
+        !node?.app ||
+        applicationFor(node.app)?.id !== "notes" ||
+        (node.app.ruled ?? null) === command.value
+      )
+        return history;
+      const app = { ...node.app };
+      if (command.value === null) delete app.ruled;
+      else app.ruled = command.value;
+      next = {
+        ...current,
+        nodes: current.nodes.map((n) => (n === node ? { ...node, app } : n)),
       };
       break;
     }
