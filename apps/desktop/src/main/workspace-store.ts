@@ -47,7 +47,9 @@ function metadata(path: string) {
   regular(file);
   for (const suffix of ["-journal", "-wal", "-shm"])
     if (stat(file + suffix)) regular(file + suffix);
-  return { id: meta.id, file };
+  const workspaceLines = meta.workspaceLines;
+  check(workspaceLines === undefined || typeof workspaceLines === "boolean");
+  return { id: meta.id, file, meta, workspaceLines };
 }
 function database<T>(
   file: string,
@@ -254,7 +256,7 @@ export class WorkspaceStore {
     add?: Defaults,
     fallback = false,
   ): Session {
-    const { id, file } = metadata(path);
+    const { id, file, workspaceLines } = metadata(path);
     const known = this.entries.find(
       (item) => item.id === id || item.path === path,
     );
@@ -283,7 +285,7 @@ export class WorkspaceStore {
       name: basename(path) || path,
       isDefault: path === this.defaultPath,
     }));
-    return { ...snapshot, workspaces, fallback };
+    return { ...snapshot, workspaces, fallback, workspaceLines };
   }
   navigate(request: Navigation, chosen?: string): Session | null {
     navigation(request);
@@ -316,6 +318,33 @@ export class WorkspaceStore {
         ? this.entries.find((item) => item.id === request.id)
         : this.entries[0];
     check(entry && this.revision !== undefined);
+    if (request.type === "workspaceLines") {
+      const { id, file } = metadata(entry.path);
+      check(id === entry.id && id === request.workspaceId, "conflict");
+      database(file, (db) =>
+        this.write(db, entry.path, id, file, () => {
+          const current = metadata(entry.path);
+          check(
+            current.id === id &&
+              (current.workspaceLines ?? null) === request.previous,
+            "conflict",
+          );
+          if (request.value === request.previous) return;
+          const target = join(entry.path, ".omniflow", "workspace.json");
+          const temp = target + "." + randomUUID();
+          const next = {
+            ...current.meta,
+            workspaceLines: request.value ?? undefined,
+          };
+          writeFileSync(temp, JSON.stringify(next), {
+            flag: "wx",
+            flush: true,
+          });
+          renameSync(temp, target);
+        }),
+      );
+      return this.select(entry.path, entry.canvasId);
+    }
     if (request.type === "renameCanvas") {
       check(
         entry.id === request.workspaceId &&
@@ -482,6 +511,35 @@ export class WorkspaceStore {
         value.revision,
       );
     if (result.changes !== 1) throw new WorkspaceError("conflict");
+  }
+  appContext(target: import("../workspace").TerminalTarget, type: string) {
+    const entry = this.entries[0];
+    check(
+      entry &&
+        entry.id === target.workspaceId &&
+        entry.canvasId === target.canvasId,
+      "conflict",
+    );
+    const { file, id } = metadata(entry.path);
+    check(id === entry.id, "conflict");
+    return database(
+      file,
+      (db) => {
+        verify(db, id);
+        const { document } = load(db, id, entry.canvasId);
+        check(document.revision === this.revision, "conflict");
+        const node = document.history.current.nodes.find(
+          (n) => n.id === target.id,
+        );
+        check(node?.app?.type === type && node.app.version === 1);
+        return {
+          root: entry.path,
+          node,
+          nodes: document.history.current.nodes,
+        };
+      },
+      true,
+    );
   }
   save(value: unknown) {
     validateDocument(value);

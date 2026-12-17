@@ -105,7 +105,7 @@ import {
   type Application,
   legacyNodeKind,
 } from "@omniflow/core";
-import { usePreferences } from "./preferences";
+import { NoteSettings, usePreferences } from "./preferences";
 
 import { BackgroundMenu } from "./BackgroundMenu";
 function useLabels() {
@@ -135,6 +135,11 @@ type SizePreview = {
 };
 type CanvasNode = Node<
   {
+    workspaceId: string;
+    canvasId: string;
+    spawn: import("./appViews").AppViewProps["spawn"];
+    notes: import("./appViews").AppViewProps["notes"];
+    flush: () => Promise<boolean>;
     app?: AppInstance;
     locked: boolean;
     group?: Group;
@@ -273,6 +278,11 @@ function AppNode({ data, id, selected }: NodeProps<CanvasNode>) {
     return (
       <AppWindow
         key={app.id}
+        workspaceId={data.workspaceId}
+        canvasId={data.canvasId}
+        flush={data.flush}
+        spawn={data.spawn}
+        notes={data.notes}
         app={app}
         instance={data.app}
         id={id}
@@ -594,6 +604,16 @@ function CanvasView({ editor, session }: Props) {
         (mode !== "copy" && batch.some((n) => n.locked || n.hidden))
       )
         return;
+      if (
+        mode !== "copy" &&
+        batch.some((n) => n.app?.type === "terminal") &&
+        !window.confirm(
+          document.documentElement.lang === "zh-CN"
+            ? "移除终端将结束对应会话。继续吗？"
+            : "Removing a terminal ends its session. Continue?",
+        )
+      )
+        return;
       if (mode !== "delete") copyNodes(batch);
       if (mode !== "copy") {
         dispatch({ type: "remove", ids: selected });
@@ -739,6 +759,35 @@ function CanvasView({ editor, session }: Props) {
         measured: (preview?.measured ?? measured).get(id),
         position,
         data: {
+          workspaceId: session.document.workspaceId,
+          canvasId: session.document.canvasId,
+          flush: editor.retry,
+          notes:
+            node.app?.type === "dsh"
+              ? history.current.nodes.filter(
+                  (n) => n.app?.type === "notes" && n.app.version === 1,
+                )
+              : [],
+          spawn: (type, value) => {
+            const app = applications.find((a) => a.id === type);
+            if (!app?.window || !appEnabled(app, preferences) || locked.has(id))
+              return false;
+            const next = createInstance(app, crypto.randomUUID(), {
+              x:
+                position.x +
+                (width ?? 600) / 2 +
+                app.defaultSize.width / 2 +
+                32,
+              y: position.y,
+            });
+            const created =
+              type === "terminal" && next.app
+                ? { ...next, app: { ...next.app, payload: value } }
+                : { ...next, text: value };
+            dispatch({ type: "add", node: created });
+            setSelected(new Set([next.id]));
+            return true;
+          },
           app: node.app,
           locked: locked.has(id),
           group:
@@ -1251,8 +1300,23 @@ function CanvasView({ editor, session }: Props) {
 
 export function Canvas(props: Props) {
   return (
-    <ReactFlowProvider>
-      <CanvasView {...props} />
-    </ReactFlowProvider>
+    <NoteSettings.Provider
+      value={{
+        workspaceLines: props.session.workspaceLines,
+        setWorkspaceLines: (value) =>
+          props.editor.navigate({
+            type: "workspaceLines",
+            workspaceId: props.session.document.workspaceId,
+            previous: props.session.workspaceLines ?? null,
+            value,
+          }),
+        setNoteLines: (id, value) =>
+          props.editor.dispatch({ type: "noteLines", id, value }),
+      }}
+    >
+      <ReactFlowProvider>
+        <CanvasView {...props} />
+      </ReactFlowProvider>
+    </NoteSettings.Provider>
   );
 }

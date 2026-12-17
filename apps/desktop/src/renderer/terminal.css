@@ -1,0 +1,80 @@
+.terminal-surface {
+  --term-black: #161b26;
+  --term-red: #a02030;
+  --term-green: #15623b;
+  --term-yellow: #735000;
+  --term-blue: #234aa3;
+  --term-magenta: #812b88;
+  --term-cyan: #00606b;
+  --term-white: #475367;
+  --term-muted: #596479;
+  --term-bright-red: #bd193e;
+  --term-bright-green: #007342;
+  --term-bright-yellow: #925000;
+  --term-bright-blue: #125bd0;
+  --term-bright-magenta: #a12183;
+  --term-bright-cyan: #006e82;
+}
+:root[data-theme="dark"] .terminal-surface {
+  --term-black: #11151d;
+  --term-red: #ff939e;
+  --term-green: #7cd699;
+  --term-yellow: #eac565;
+  --term-blue: #91baff;
+  --term-magenta: #d9a2f3;
+  --term-cyan: #78d2e2;
+  --term-white: #d2dae6;
+  --term-muted: #a5b1c5;
+  --term-bright-red: #ffadb5;
+  --term-bright-green: #93f3b2;
+  --term-bright-yellow: #ffe291;
+  --term-bright-blue: #b7d5ff;
+  --term-bright-magenta: #f3bcff;
+  --term-bright-cyan: #96efff;
+}
+.terminal-view:not([hidden]) {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.terminal-surface {
+  min-height: 0;
+  flex: 1;
+  padding: 6px 8px;
+  overflow: hidden;
+  user-select: text;
+  cursor: text;
+}
+.terminal-surface .xterm {
+  height: 100%;
+}
+/* xterm 6 scrolls the grid separately. Its backing layer fills partial rows. */
+.terminal-surface .xterm .xterm-viewport {
+  background-color: var(--card);
+  overflow-y: hidden;
+}
+.terminal-surface .xterm .xterm-helper-textarea {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  min-height: 0;
+  field-sizing: fixed;
+}
+.terminal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 10px;
+  border-top: 1px solid var(--dot);
+  font-size: 12px;
+  color: var(--muted);
+}
+.app-window .terminal-actions button {
+  width: auto;
+  height: 26px;
+  cursor: pointer;
+  color: var(--focus);
+}

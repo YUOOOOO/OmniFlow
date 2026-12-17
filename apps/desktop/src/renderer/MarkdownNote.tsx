@@ -8,7 +8,7 @@ import {
 } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { usePreferences } from "./preferences";
+import { useNoteSettings, usePreferences } from "./preferences";
 import "./markdown.css";
 
 type NoteMode = "edit" | "split" | "preview";
@@ -69,7 +69,7 @@ const components: Components = {
   ),
   img: ({ alt, src }) => <span title={src}>{alt || src}</span>,
 };
-const Preview = memo(function Preview({ text }: { text: string }) {
+export const Preview = memo(function Preview({ text }: { text: string }) {
   return (
     <div className="md-preview" tabIndex={0}>
       <Markdown skipHtml remarkPlugins={[remarkGfm]} components={components}>
@@ -79,7 +79,14 @@ const Preview = memo(function Preview({ text }: { text: string }) {
   );
 });
 
-export default function MarkdownNote({ text, locked, commit }: AppViewProps) {
+export default function MarkdownNote({
+  id,
+  instance,
+  text,
+  locked,
+  commit,
+}: AppViewProps) {
+  const { workspaceLines, setNoteLines } = useNoteSettings();
   const { zh, preferences } = usePreferences();
   const [mode, setMode] = useState<NoteMode>("edit");
   const editor = useRef<HTMLTextAreaElement>(null);
@@ -112,7 +119,10 @@ export default function MarkdownNote({ text, locked, commit }: AppViewProps) {
     );
   }
   return (
-    <div className="md-note" data-lines={preferences.noteLines}>
+    <div
+      className="md-note"
+      data-lines={instance.ruled ?? workspaceLines ?? preferences.noteLines}
+    >
       <div className="md-bar">
         {modes.map(([id, cn, en]) => (
           <button
@@ -123,6 +133,24 @@ export default function MarkdownNote({ text, locked, commit }: AppViewProps) {
             {zh ? cn : en}
           </button>
         ))}
+        {mode !== "preview" && (
+          <select
+            className="note-lines"
+            aria-label={zh ? "本篇横线" : "Note ruling"}
+            disabled={locked}
+            value={String(instance.ruled ?? "inherit")}
+            onChange={(e) =>
+              setNoteLines(
+                id,
+                e.target.value === "inherit" ? null : e.target.value === "true",
+              )
+            }
+          >
+            <option value="inherit">{zh ? "跟随默认" : "Inherit"}</option>
+            <option value="true">{zh ? "有横线" : "Ruled"}</option>
+            <option value="false">{zh ? "无横线" : "Plain"}</option>
+          </select>
+        )}
         {mode !== "preview" && !locked && (
           <div className="md-format">
             {formats.map(([icon, cn, en], index) => (

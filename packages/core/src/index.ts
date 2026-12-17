@@ -38,12 +38,88 @@ export const applications = [
       key: "Ctrl+Alt+N",
     },
   },
+  {
+    id: "terminal",
+    zh: "终端",
+    en: "Terminal",
+    version: 1,
+    window: true,
+    defaultSize: { width: 560, height: 330 },
+    minimumSize: { width: 280, height: 150 },
+    shortcut: {
+      id: "createTerminal",
+      zh: "新建终端",
+      en: "New terminal",
+      key: "Ctrl+Alt+T",
+    },
+  },
+  {
+    id: "git",
+    zh: "Git",
+    en: "Git",
+    version: 1,
+    window: true,
+    defaultSize: { width: 600, height: 410 },
+    minimumSize: { width: 330, height: 220 },
+    shortcut: {
+      id: "createGit",
+      zh: "新建Git",
+      en: "New Git",
+      key: "Ctrl+Alt+G",
+    },
+  },
+  {
+    id: "files",
+    zh: "文件管理器",
+    en: "Files",
+    version: 1,
+    window: true,
+    defaultSize: { width: 600, height: 410 },
+    minimumSize: { width: 330, height: 220 },
+    shortcut: {
+      id: "createFiles",
+      zh: "新建文件管理器",
+      en: "New Files",
+      key: "Ctrl+Alt+F",
+    },
+  },
+  {
+    id: "browser",
+    zh: "浏览器",
+    en: "Browser",
+    version: 1,
+    window: true,
+    defaultSize: { width: 600, height: 410 },
+    minimumSize: { width: 330, height: 220 },
+    shortcut: {
+      id: "createBrowser",
+      zh: "新建浏览器",
+      en: "New Browser",
+      key: "Ctrl+Alt+B",
+    },
+  },
+  {
+    id: "dsh",
+    zh: "DeepSeek Harness",
+    en: "DeepSeek Harness",
+    version: 1,
+    window: true,
+    defaultSize: { width: 600, height: 410 },
+    minimumSize: { width: 330, height: 220 },
+    shortcut: {
+      id: "createDsh",
+      zh: "新建DeepSeek Harness",
+      en: "New DeepSeek Harness",
+      key: "Ctrl+Alt+D",
+    },
+  },
 ] as const;
 export type Application = (typeof applications)[number];
 export type AppInstance = Readonly<{
   type: string;
   version: number;
   payload?: unknown;
+  ruled?: boolean;
 }>;
 export function applicationFor(app?: AppInstance) {
   if (!app) return applications[0];
@@ -110,6 +186,7 @@ export type TextCommand =
       measured?: Measurements;
       positions: ReadonlyMap<string, Point>;
     }
+  | { type: "noteLines"; id: string; value: boolean | null }
   | { type: "edit"; id: string; text: string }
   | { type: "rename"; name: string }
   | { type: "undo" | "redo" };
@@ -279,6 +356,23 @@ export function applyTextCommand(
               measured,
             )
           : nodes,
+      };
+      break;
+    }
+    case "noteLines": {
+      const node = current.nodes.find((n) => n.id === command.id);
+      if (
+        !node?.app ||
+        applicationFor(node.app)?.id !== "notes" ||
+        (node.app.ruled ?? null) === command.value
+      )
+        return history;
+      const app = { ...node.app };
+      if (command.value === null) delete app.ruled;
+      else app.ruled = command.value;
+      next = {
+        ...current,
+        nodes: current.nodes.map((n) => (n === node ? { ...node, app } : n)),
       };
       break;
     }

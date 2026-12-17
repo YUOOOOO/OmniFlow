@@ -9,6 +9,11 @@ import {
 import type { Pattern } from "../workspace";
 export { patterns, type Pattern } from "../workspace";
 export type Preferences = {
+  gitEnabled: boolean;
+  filesEnabled: boolean;
+  browserEnabled: boolean;
+  dshEnabled: boolean;
+  terminalEnabled: boolean;
   notesEnabled: boolean;
   noteLines: boolean;
   accent: "blue" | "green" | "purple";
@@ -23,6 +28,11 @@ export type Preferences = {
   selection: "partial" | "full";
 };
 export const defaults: Preferences = {
+  gitEnabled: true,
+  filesEnabled: true,
+  browserEnabled: true,
+  dshEnabled: true,
+  terminalEnabled: true,
   notesEnabled: true,
   noteLines: false,
   accent: "blue",
@@ -43,6 +53,15 @@ function load(): Preferences {
     if (!data || typeof data !== "object" || Array.isArray(data))
       return defaults;
     return {
+      gitEnabled: !("gitEnabled" in data && data.gitEnabled === false),
+      filesEnabled: !("filesEnabled" in data && data.filesEnabled === false),
+      browserEnabled: !(
+        "browserEnabled" in data && data.browserEnabled === false
+      ),
+      dshEnabled: !("dshEnabled" in data && data.dshEnabled === false),
+      terminalEnabled: !(
+        "terminalEnabled" in data && data.terminalEnabled === false
+      ),
       notesEnabled: !("notesEnabled" in data && data.notesEnabled === false),
       noteLines: "noteLines" in data && data.noteLines === true,
       accent:
@@ -82,6 +101,17 @@ function load(): Preferences {
   } catch {
     return defaults;
   }
+}
+
+export const NoteSettings = createContext<{
+  workspaceLines?: boolean;
+  setWorkspaceLines: (value: boolean | null) => void;
+  setNoteLines: (id: string, value: boolean | null) => void;
+} | null>(null);
+export function useNoteSettings() {
+  const settings = useContext(NoteSettings);
+  if (!settings) throw new Error("Missing note settings");
+  return settings;
 }
 
 type PreferenceState = {

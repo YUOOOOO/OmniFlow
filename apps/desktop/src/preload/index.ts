@@ -15,6 +15,24 @@ const updates: UpdateBridge = {
 };
 contextBridge.exposeInMainWorld("updates", updates);
 const workspace: WorkspaceBridge = {
+  preview: (input) => ipcRenderer.invoke("workspace:preview", input),
+  files: (input) => ipcRenderer.invoke("workspace:files", input),
+  dsh: (input) => ipcRenderer.invoke("workspace:dsh", input),
+  dshEnabled: (value) => ipcRenderer.invoke("workspace:dshEnabled", value),
+  git: (input) => ipcRenderer.invoke("workspace:git", input),
+  terminalEnabled: (enabled) =>
+    ipcRenderer.invoke("workspace:terminalEnabled", enabled),
+  terminal: (request) => ipcRenderer.invoke("workspace:terminal", request),
+  onTerminal(callback) {
+    const listener = (
+      _: unknown,
+      event: import("../workspace").TerminalEvent,
+    ) => callback(event);
+    ipcRenderer.on("terminal:output", listener);
+    return () => {
+      ipcRenderer.removeListener("terminal:output", listener);
+    };
+  },
   navigate: (request) => ipcRenderer.invoke("workspace:navigate", request),
   snapshots: (id) => ipcRenderer.invoke("workspace:snapshots", id),
   search: (id) => ipcRenderer.invoke("workspace:search", id),

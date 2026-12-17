@@ -364,6 +364,31 @@
 .app-frame:modal::backdrop {
   background: color-mix(in srgb, var(--ink) 32%, transparent);
 }
+.note-defaults {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+.note-defaults label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.note-defaults select,
+.note-lines {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--dot);
+  border-radius: 6px;
+  padding: 3px;
+  font: inherit;
+}
+.note-lines {
+  font-size: 12px;
+  max-width: 96px;
+  flex-shrink: 0;
+}
 .app-tools {
   display: flex;
   gap: 8px;
@@ -389,6 +414,8 @@
   color: var(--focus);
 }
 .context-menu.app-picker {
+  max-height: calc(100vh - 44px);
+  overflow-y: auto;
   width: min(244px, 100vw - 12px);
 }
 .app-picker .app-search {
