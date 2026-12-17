@@ -512,7 +512,7 @@ export class WorkspaceStore {
       );
     if (result.changes !== 1) throw new WorkspaceError("conflict");
   }
-  terminalRoot(target: import("../workspace").TerminalTarget) {
+  appContext(target: import("../workspace").TerminalTarget, type: string) {
     const entry = this.entries[0];
     check(
       entry &&
@@ -522,7 +522,7 @@ export class WorkspaceStore {
     );
     const { file, id } = metadata(entry.path);
     check(id === entry.id, "conflict");
-    database(
+    return database(
       file,
       (db) => {
         verify(db, id);
@@ -531,11 +531,15 @@ export class WorkspaceStore {
         const node = document.history.current.nodes.find(
           (n) => n.id === target.id,
         );
-        check(node?.app?.type === "terminal" && node.app.version === 1);
+        check(node?.app?.type === type && node.app.version === 1);
+        return {
+          root: entry.path,
+          node,
+          nodes: document.history.current.nodes,
+        };
       },
       true,
     );
-    return entry.path;
   }
   save(value: unknown) {
     validateDocument(value);

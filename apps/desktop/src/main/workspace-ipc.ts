@@ -1,5 +1,17 @@
-import { dialog, type BrowserWindow, type IpcMainInvokeEvent } from "electron";
+import { layerState } from "@omniflow/core";
+import { readdir } from "node:fs/promises";
+import { appRequest, localPath } from "./paths";
+import {
+  shell,
+  dialog,
+  type BrowserWindow,
+  type IpcMainInvokeEvent,
+} from "electron";
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
+import { Harness } from "./harness";
+import { repository } from "./repository";
+
 import { Terminals } from "./terminals";
 import { WorkspaceStore } from "./workspace-store";
 import {
@@ -16,12 +28,17 @@ export function registerWorkspace(
   updates: { finish: (saved: boolean) => boolean },
 ) {
   const store = new WorkspaceStore(userData);
+  const harness = new Harness(store, join(userData, "dsh"));
+  window.once("closed", () => harness.dispose());
   const contents = window.webContents;
   const terminals = new Terminals(
     (event) => {
       if (!contents.isDestroyed()) contents.send("terminal:output", event);
     },
-    (target) => store.terminalRoot(target),
+    (target) => {
+      const { root, node } = store.appContext(target, "terminal");
+      return localPath(root, node.app?.payload ?? "");
+    },
   );
   window.once("closed", () => terminals.dispose());
   let navigating = false;
@@ -49,17 +66,55 @@ export function registerWorkspace(
   }
   handle("snapshots", (id) => store.snapshots(id));
   handle("search", (value) => store.search(value));
+  handle("dshEnabled", (value) => harness.setEnabled(value));
+  handle("dsh", (input) => harness.request(input));
+  handle("files", async (input) => {
+    const { root, node, nodes } = store.appContext(appRequest(input), "files");
+    check(
+      input &&
+        typeof input === "object" &&
+        "path" in input &&
+        "open" in input &&
+        typeof input.open === "boolean",
+    );
+    const path = localPath(root, input.path, !input.open);
+    if (input.open) {
+      check(!layerState(nodes).locked.has(node.id));
+      check(!(await shell.openPath(path)), "storage");
+      return [];
+    }
+    return (await readdir(path, { withFileTypes: true }))
+      .filter(
+        (entry) =>
+          (entry.isFile() || entry.isDirectory()) &&
+          ![".git", ".omniflow"].includes(entry.name.toLowerCase()),
+      )
+      .map((entry) => ({ name: entry.name, folder: entry.isDirectory() }))
+      .sort(
+        (a, b) =>
+          Number(b.folder) - Number(a.folder) || a.name.localeCompare(b.name),
+      );
+  });
+  handle("git", (input) => {
+    const { root, node, nodes } = store.appContext(appRequest(input), "git");
+    check(!layerState(nodes).locked.has(node.id));
+    return repository(root, input);
+  });
   handle("terminalEnabled", (value) => terminals.setEnabled(value));
   handle("terminal", (value) => terminals.request(value));
   handle("save", (value) => {
     validateDocument(value);
     const revision = store.save(value);
     terminals.sync({ ...value, revision });
+    harness.sync({ ...value, revision });
     return revision;
   });
   function navigate(request: import("../workspace").Navigation, path?: string) {
     const session = store.navigate(request, path);
-    if (session) terminals.sync(session.document);
+    if (session) {
+      terminals.sync(session.document);
+      harness.sync(session.document);
+    }
     return session;
   }
   handle("navigate", async (value) => {

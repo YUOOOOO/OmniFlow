@@ -63,7 +63,60 @@ export type TerminalState = {
   offset: number;
 };
 export type TerminalEvent = TerminalTarget & TerminalState;
+export type GitAction =
+  | "status"
+  | "stage"
+  | "unstage"
+  | "diff"
+  | "cached"
+  | "commit"
+  | "pull"
+  | "push"
+  | "switch";
+export type GitState = {
+  branch: string;
+  branches: string[];
+  changes: { path: string; status: string }[];
+  diff: string;
+};
+export type DshState = {
+  status:
+    | "idle"
+    | "running"
+    | "done"
+    | "stopped"
+    | "missing"
+    | "failed"
+    | "incompatible"
+    | "interrupted";
+  session: string;
+  path: string;
+  role: string;
+  output: string;
+  step: number;
+};
+export type DshRequest = TerminalTarget &
+  (
+    | { action: "state" | "stop" }
+    | {
+        action: "start";
+        role: string;
+        path: string;
+        prompt: string;
+        noteId: string;
+        noteText: string;
+        resume: boolean;
+      }
+  );
 export interface WorkspaceBridge {
+  dsh(input: DshRequest): Promise<Result<DshState>>;
+  dshEnabled(value: boolean): Promise<Result<boolean>>;
+  files(
+    input: TerminalTarget & { path: string; open: boolean },
+  ): Promise<Result<{ name: string; folder: boolean }[]>>;
+  git(
+    input: TerminalTarget & { action: GitAction; path: string; value: string },
+  ): Promise<Result<GitState>>;
   terminalEnabled(enabled: boolean): Promise<Result<boolean>>;
   terminal(request: TerminalRequest): Promise<Result<TerminalState>>;
   onTerminal(callback: (event: TerminalEvent) => void): () => void;

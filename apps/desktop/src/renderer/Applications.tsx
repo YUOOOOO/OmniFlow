@@ -57,13 +57,29 @@ export function AppCenter() {
             <b>{zh ? app.zh : app.en}</b>
             <p>{source} · OmniFlow · v1.0</p>
             <p>
-              {app.id === "terminal"
+              {app.id === "git"
                 ? zh
-                  ? "权限：启动本机终端，工作区为初始目录"
-                  : "Access: local shell starting in this workspace"
-                : zh
-                  ? "权限：仅当前节点内容"
-                  : "Access: this node only"}
+                  ? "权限：工作区内仓库、提交与同步"
+                  : "Access: workspace repositories, commits and sync"
+                : app.id === "files"
+                  ? zh
+                    ? "权限：浏览工作区和打开文件"
+                    : "Access: browse workspace and open files"
+                  : app.id === "browser"
+                    ? zh
+                      ? "权限：访问网页"
+                      : "Access: web pages"
+                    : app.id === "dsh"
+                      ? zh
+                        ? "权限：本机 DSH 只读任务与授权笔记"
+                        : "Access: read-only DSH tasks and selected notes"
+                      : app.id === "terminal"
+                        ? zh
+                          ? "权限：启动本机终端，工作区为初始目录"
+                          : "Access: local shell starting in this workspace"
+                        : zh
+                          ? "权限：仅当前节点内容"
+                          : "Access: this node only"}
             </p>
             {app.id === "notes" && (
               <div className="note-defaults">
@@ -126,6 +142,21 @@ export function AppCenter() {
                     return;
                   }
                   update({ terminalEnabled: next });
+                } else if (app.id === "git") update({ gitEnabled: next });
+                else if (app.id === "files") update({ filesEnabled: next });
+                else if (app.id === "browser") update({ browserEnabled: next });
+                else if (app.id === "dsh") {
+                  if (
+                    !next &&
+                    !window.confirm(
+                      zh
+                        ? "停止所有 DeepSeek Harness 任务？"
+                        : "Stop all DeepSeek Harness tasks?",
+                    )
+                  )
+                    return;
+                  if ((await window.workspace.dshEnabled(next)).ok)
+                    update({ dshEnabled: next });
                 } else update({ notesEnabled: next });
               }}
             >
@@ -170,7 +201,10 @@ export function AppPicker({
       ref={ref}
       style={{
         left: Math.max(6, Math.min(point.x, window.innerWidth - 250)),
-        top: Math.max(36, Math.min(point.y, window.innerHeight - 180)),
+        top: Math.max(
+          36,
+          Math.min(point.y, window.innerHeight - 60 - matches.length * 40),
+        ),
       }}
       onToggle={(event) => {
         if (event.newState === "closed") close();

@@ -7,6 +7,7 @@ import "@xterm/xterm/css/xterm.css";
 import "./terminal.css";
 
 export default function TerminalView({
+  instance,
   workspaceId,
   canvasId,
   id,
@@ -182,6 +183,9 @@ export default function TerminalView({
                 ? "已停止"
                 : "Stopped"}
         </span>
+        {typeof instance.payload === "string" && instance.payload && (
+          <span title={instance.payload}>{instance.payload}</span>
+        )}
         <button disabled={busy || locked} onClick={toggle}>
           {running
             ? zh

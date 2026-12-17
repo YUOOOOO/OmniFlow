@@ -9,6 +9,10 @@ import {
 import type { Pattern } from "../workspace";
 export { patterns, type Pattern } from "../workspace";
 export type Preferences = {
+  gitEnabled: boolean;
+  filesEnabled: boolean;
+  browserEnabled: boolean;
+  dshEnabled: boolean;
   terminalEnabled: boolean;
   notesEnabled: boolean;
   noteLines: boolean;
@@ -24,6 +28,10 @@ export type Preferences = {
   selection: "partial" | "full";
 };
 export const defaults: Preferences = {
+  gitEnabled: true,
+  filesEnabled: true,
+  browserEnabled: true,
+  dshEnabled: true,
   terminalEnabled: true,
   notesEnabled: true,
   noteLines: false,
@@ -45,6 +53,12 @@ function load(): Preferences {
     if (!data || typeof data !== "object" || Array.isArray(data))
       return defaults;
     return {
+      gitEnabled: !("gitEnabled" in data && data.gitEnabled === false),
+      filesEnabled: !("filesEnabled" in data && data.filesEnabled === false),
+      browserEnabled: !(
+        "browserEnabled" in data && data.browserEnabled === false
+      ),
+      dshEnabled: !("dshEnabled" in data && data.dshEnabled === false),
       terminalEnabled: !(
         "terminalEnabled" in data && data.terminalEnabled === false
       ),

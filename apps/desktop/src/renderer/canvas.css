@@ -414,6 +414,8 @@
   color: var(--focus);
 }
 .context-menu.app-picker {
+  max-height: calc(100vh - 44px);
+  overflow-y: auto;
   width: min(244px, 100vw - 12px);
 }
 .app-picker .app-search {

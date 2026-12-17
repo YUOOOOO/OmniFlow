@@ -22,11 +22,43 @@ async function start() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webviewTag: true,
     },
   });
   const updates = registerUpdates(window);
   registerWorkspace(window, app.getPath("userData"), updates);
   const contents = window.webContents;
+  const allowed = (url: string) => /^https?:\/\//i.test(url);
+  contents.on("will-attach-webview", (event, prefs, params) => {
+    if (
+      !allowed(params.src) ||
+      !/^browser-[a-zA-Z0-9_-]+$/.test(params.partition ?? "")
+    )
+      return event.preventDefault();
+    delete prefs.preload;
+    Object.assign(prefs, {
+      nodeIntegration: false,
+      nodeIntegrationInSubFrames: false,
+      nodeIntegrationInWorker: false,
+      webviewTag: false,
+      contextIsolation: true,
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+    });
+  });
+  contents.on("did-attach-webview", (_, guest) => {
+    guest.setWindowOpenHandler(() => ({ action: "deny" }));
+    guest.session.setPermissionRequestHandler((_wc, _permission, respond) =>
+      respond(false),
+    );
+    guest.session.setPermissionCheckHandler(() => false);
+    guest.session.webRequest.onBeforeRequest((details, callback) =>
+      callback({
+        cancel: details.resourceType === "mainFrame" && !allowed(details.url),
+      }),
+    );
+  });
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   contents.on("will-navigate", (event) => event.preventDefault());
   const publishState = () =>

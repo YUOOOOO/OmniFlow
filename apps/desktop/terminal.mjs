@@ -30,7 +30,10 @@ try {
   const panels = page.locator(".terminal-view");
   for (const [index, dir] of ["alpha", "beta"].entries()) {
     await page.mouse.dblclick(index ? 1000 : 340, 235);
-    await page.locator(".app-picker button").last().click();
+    await page
+      .locator(".app-picker button")
+      .filter({ hasText: /终端|Terminal/ })
+      .click();
     const panel = panels.nth(index);
     await panel.locator("button").click();
     await panel.locator(".xterm-rows").filter({ hasText: "PS " }).waitFor();

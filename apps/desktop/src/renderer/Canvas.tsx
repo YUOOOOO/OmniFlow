@@ -137,6 +137,8 @@ type CanvasNode = Node<
   {
     workspaceId: string;
     canvasId: string;
+    spawn: import("./appViews").AppViewProps["spawn"];
+    notes: import("./appViews").AppViewProps["notes"];
     flush: () => Promise<boolean>;
     app?: AppInstance;
     locked: boolean;
@@ -279,6 +281,8 @@ function AppNode({ data, id, selected }: NodeProps<CanvasNode>) {
         workspaceId={data.workspaceId}
         canvasId={data.canvasId}
         flush={data.flush}
+        spawn={data.spawn}
+        notes={data.notes}
         app={app}
         instance={data.app}
         id={id}
@@ -758,6 +762,32 @@ function CanvasView({ editor, session }: Props) {
           workspaceId: session.document.workspaceId,
           canvasId: session.document.canvasId,
           flush: editor.retry,
+          notes:
+            node.app?.type === "dsh"
+              ? history.current.nodes.filter(
+                  (n) => n.app?.type === "notes" && n.app.version === 1,
+                )
+              : [],
+          spawn: (type, value) => {
+            const app = applications.find((a) => a.id === type);
+            if (!app?.window || !appEnabled(app, preferences) || locked.has(id))
+              return false;
+            const next = createInstance(app, crypto.randomUUID(), {
+              x:
+                position.x +
+                (width ?? 600) / 2 +
+                app.defaultSize.width / 2 +
+                32,
+              y: position.y,
+            });
+            const created =
+              type === "terminal" && next.app
+                ? { ...next, app: { ...next.app, payload: value } }
+                : { ...next, text: value };
+            dispatch({ type: "add", node: created });
+            setSelected(new Set([next.id]));
+            return true;
+          },
           app: node.app,
           locked: locked.has(id),
           group:
