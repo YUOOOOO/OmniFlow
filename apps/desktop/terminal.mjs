@@ -43,6 +43,38 @@ try {
       .waitFor();
   }
   const first = panels.first();
+  // Leave less than one full row below the grid, as with a resized canvas node.
+  const originalHeight = await first.evaluate((panel) => {
+    const node = panel.closest(".app-window");
+    const height = node.style.height;
+    const screen = panel.querySelector(".xterm-screen");
+    const gap =
+      panel.querySelector(".xterm").clientHeight - screen.clientHeight;
+    node.style.height = node.offsetHeight + 8 - gap + "px";
+    return height;
+  });
+  await page.waitForFunction(() => {
+    const root = globalThis.document.querySelector(".terminal-surface .xterm");
+    const gap =
+      root.clientHeight - root.querySelector(".xterm-screen").clientHeight;
+    return gap > 0 && gap < 24;
+  });
+  const underlay = await first
+    .locator(".xterm-viewport")
+    .evaluate((element) => {
+      const style = globalThis.getComputedStyle(element);
+      const screen = element.parentElement.querySelector(".xterm-screen");
+      return {
+        sameColor:
+          style.backgroundColor ===
+          globalThis.getComputedStyle(screen.parentElement).backgroundColor,
+        overflow: style.overflowY,
+      };
+    });
+  assert.deepEqual(underlay, { sameColor: true, overflow: "hidden" });
+  await first.evaluate((panel, height) => {
+    panel.closest(".app-window").style.height = height;
+  }, originalHeight);
   await first.locator(".xterm-helper-textarea").focus();
   await page.keyboard.type("Start-Sleep 60");
   await page.keyboard.press("Enter");

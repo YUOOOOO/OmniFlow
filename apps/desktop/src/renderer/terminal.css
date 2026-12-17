@@ -50,6 +50,11 @@
 .terminal-surface .xterm {
   height: 100%;
 }
+/* xterm 6 scrolls the grid separately. Its backing layer fills partial rows. */
+.terminal-surface .xterm .xterm-viewport {
+  background-color: var(--card);
+  overflow-y: hidden;
+}
 .terminal-surface .xterm .xterm-helper-textarea {
   position: absolute;
   opacity: 0;

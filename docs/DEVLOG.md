@@ -1,5 +1,9 @@
 # OmniFlow 开发日志
 
+## 2026-12-17 · Codex · P12/P17 终端底色
+
+b8c684e 调整高度时终端余量露出黑色背景和额外滚动条。terminal.mjs 旧版断言失败，terminal.css 修正 xterm 底层后，隐藏 Electron 留出 8px 余量复测通过。格式、lint、77 项测试和构建通过。未复测截图中的第三方 CLI。回退可撤销此提交。
+
 ## 2026-12-17 · Codex · P12/P17 终端可读性
 
 d0e3b7b 浅色专注终端输入 cd 时黄色和提示字难辨。TerminalView、terminal.css 采用 16px 等宽字体、1.25 行高、分主题 ANSI 色和 xterm 动态对比度。terminal.mjs 在隐藏 Electron 用 PowerShell 亮黄色样本测得两种主题均达到 4.5∶1。首测取错背景元素，修正后通过。格式、lint、类型及源码构建通过，临时库重命名 EPERM 后沙箱外重跑 77 项通过。实际设备显示效果待用户确认。回退可撤销此次终端样式和测试修改。
